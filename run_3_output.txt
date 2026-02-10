@@ -1,0 +1,395 @@
+
+> flow@0.0.1 watch
+> npm-run-all -p watch:*
+
+
+> flow@0.0.1 watch:esbuild
+> tsx esbuild.js --watch
+
+
+> flow@0.0.1 watch:tsc
+> tsc --noEmit --watch --project tsconfig.json
+
+
+> flow@0.0.1 watch:webview
+> vite build --watch --config vite.config.mts
+
+[2J[3J[H18:54:44 - Starting compilation in watch mode...
+
+[watch] build started
+[Backend Inspection]: Start
+[watch] build started
+[Backend Inspection]: Start
+[watch] build started
+[Backend Inspection]: Start
+[watch] build finished
+✘ [ERROR] Top-level await is currently not supported with the "cjs" output format
+    src/inspector/proxy_loader.ts:39:15:
+[watch] build finished
+✘ [ERROR] Cannot assign to import "build"
+[watch] build finished
+    src/inspector/injector.ts:14:8:
+✘ [ERROR] Cannot assign to import "context"
+    src/inspector/injector.ts:24:8:
+[36mvite v7.3.1 [32mbuilding client environment for production...[36m[39m
+[36m
+watching for file changes...[39m
+[36m
+build started...[39m
+[Frontend Inspection]: Start
+transforming...
+[Backend Report]: End in 4462.0219ms
+[Backend Report]: Modules count 5
+[
+  {
+    fileName: [32m'extension.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\extension.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'1.3 KB'[39m,
+    imports: [
+      {
+        name: [32m'vscode'[39m,
+        things: [ { name: [32m'vscode'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./terminal.js'[39m,
+        things: [ { name: [32m'terminalManager'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./metrics.js'[39m,
+        things: [ { name: [32m'metrics'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./provider.js'[39m,
+        things: [ { name: [32m'FlowProvider'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./inspector/hub.js'[39m,
+        things: [ { name: [32m'startIns'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: {
+      inst: [
+        {
+          head: [32m'activate'[39m,
+          begin: [33m8[39m,
+          end: [33m52[39m,
+          conditions: { method: [33m10[39m, if: [33m1[39m },
+          types: {}
+        },
+        {
+          head: [32m'deactivate'[39m,
+          begin: [33m54[39m,
+          end: [33m54[39m,
+          conditions: {},
+          types: {}
+        }
+      ],
+      obj: [
+        {
+          head: [32m'activate'[39m,
+          begin: [33m8[39m,
+          end: [33m52[39m,
+          conditions: { method: [33m10[39m, if: [33m1[39m },
+          types: {}
+        },
+        {
+          head: [32m'deactivate'[39m,
+          begin: [33m54[39m,
+          end: [33m54[39m,
+          conditions: {},
+          types: {}
+        }
+      ]
+    }
+  },
+  {
+    fileName: [32m'metrics.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\metrics.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'365 B'[39m,
+    imports: [
+      {
+        name: [32m'os'[39m,
+        things: [ { name: [32m'os'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'perf_hooks'[39m,
+        things: [ { name: [32m'performance'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: { inst: [], obj: [] }
+  },
+  {
+    fileName: [32m'hub.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\inspector\\hub.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'1.4 KB'[39m,
+    imports: [
+      {
+        name: [32m'./interface.ts'[39m,
+        things: [ { name: [32m'Report'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'child_process'[39m,
+        things: [ { name: [32m'spawn'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'../terminal.ts'[39m,
+        things: [ { name: [32m'terminalManager'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'path'[39m,
+        things: [ { name: [32m'join'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:fs/promises'[39m,
+        things: [ { name: [32m'readFile'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: { inst: [], obj: [] }
+  }
+]
+[Backend Report]: End in 5315.4834ms
+[Backend Report]: Modules count 5
+[
+  {
+    fileName: [32m'plugin.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\inspector\\plugin.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'4.0 KB'[39m,
+    imports: [
+      {
+        name: [32m'vite'[39m,
+        things: [ { name: [32m'Plugin'[39m, kind: [32m'type'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:fs'[39m,
+        things: [ { name: [32m'writeFile'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:fs/promises'[39m,
+        things: [ { name: [32m'readFile'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:path'[39m,
+        things: [ { name: [32m'resolve'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'esbuild'[39m,
+        things: [ { name: [32m'esbuildPlugin'[39m, kind: [32m'type'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./assign.ts'[39m,
+        things: [ { name: [32m'formAssign'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:crypto'[39m,
+        things: [ { name: [32m'randomUUID'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./analyzer.ts'[39m,
+        things: [ { name: [32m'analyzeCode'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:assert'[39m,
+        things: [ { name: [32m'rejects'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./interface.ts'[39m,
+        things: [ { name: [32m'ast_paylaods'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'../toolbox.ts'[39m,
+        things: [ { name: [32m'toolbox'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: { inst: [], obj: [] }
+  },
+  {
+    fileName: [32m'toolbox.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\toolbox.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'1.3 KB'[39m,
+    imports: [],
+    diagnos: { inst: [], obj: [] }
+  },
+  {
+    fileName: [32m'injector.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\inspector\\injector.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'905 B'[39m,
+    imports: [
+      {
+        name: [32m'esbuild'[39m,
+        things: [ { name: [32m'esbuild'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./plugin.ts'[39m,
+        things: [ { name: [32m'plugin'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: { inst: [], obj: [] }
+  }
+]
+[Backend Report]: End in 5532.0728ms
+[Backend Report]: Modules count 5
+[
+  {
+    fileName: [32m'toolbox.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\toolbox.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'1.3 KB'[39m,
+    imports: [],
+    diagnos: { inst: [], obj: [] }
+  },
+  {
+    fileName: [32m'plugin.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\inspector\\plugin.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'4.0 KB'[39m,
+    imports: [
+      {
+        name: [32m'vite'[39m,
+        things: [ { name: [32m'Plugin'[39m, kind: [32m'type'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:fs'[39m,
+        things: [ { name: [32m'writeFile'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:fs/promises'[39m,
+        things: [ { name: [32m'readFile'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:path'[39m,
+        things: [ { name: [32m'resolve'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'esbuild'[39m,
+        things: [ { name: [32m'esbuildPlugin'[39m, kind: [32m'type'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./assign.ts'[39m,
+        things: [ { name: [32m'formAssign'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:crypto'[39m,
+        things: [ { name: [32m'randomUUID'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./analyzer.ts'[39m,
+        things: [ { name: [32m'analyzeCode'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'node:assert'[39m,
+        things: [ { name: [32m'rejects'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./interface.ts'[39m,
+        things: [ { name: [32m'ast_paylaods'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'../toolbox.ts'[39m,
+        things: [ { name: [32m'toolbox'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: { inst: [], obj: [] }
+  },
+  {
+    fileName: [32m'proxy_loader.ts'[39m,
+    filePath: [32m'E:\\WSL-Kali\\LSFP\\Just play\\Flow\\src\\inspector\\proxy_loader.ts'[39m,
+    kind: [32m'Typescript-file'[39m,
+    lines: [33m0[39m,
+    fileSize: [32m'1.0 KB'[39m,
+    imports: [
+      {
+        name: [32m'path'[39m,
+        things: [ { name: [32m'join'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'url'[39m,
+        things: [ { name: [32m'pathToFileURL'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      },
+      {
+        name: [32m'./plugin.ts'[39m,
+        things: [ { name: [32m'plugin'[39m, kind: [32m'valuable'[39m } ],
+        spend: { act: [33m0[39m, wct: [33m0[39m, wait: [33m0[39m }
+      }
+    ],
+    diagnos: {
+      inst: [
+        {
+          head: [32m'loadUserConfig'[39m,
+          begin: [33m8[39m,
+          end: [33m37[39m,
+          conditions: { if: [33m2[39m, logical: [33m1[39m, ternary: [33m1[39m, method: [33m2[39m },
+          types: {}
+        }
+      ],
+      obj: [
+        {
+          head: [32m'loadUserConfig'[39m,
+          begin: [33m8[39m,
+          end: [33m37[39m,
+          conditions: { if: [33m2[39m, logical: [33m1[39m, ternary: [33m1[39m, method: [33m2[39m },
+          types: {}
+        }
+      ]
+    }
+  }
+]
+[32m✓[39m 8 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/webviews/[22m[36mmain.js  [39m[1m[2m99.44 kB[22m[1m[22m[2m │ gzip: 31.04 kB[22m
+[36mbuilt in 4049ms.[39m
+[Frontend Report]: End in 3074.1155ms
+[Frontend Report]: module count in 3
+[Frontend Error]: data.json written successfully

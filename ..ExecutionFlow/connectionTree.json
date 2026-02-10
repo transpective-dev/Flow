@@ -1,0 +1,22 @@
+{
+    "target": {
+        "where": "Flow/src/inspector/proxy_loader.ts",
+        "problem": "当前仅注入了 frontendPlugin（前端插件）。依赖极其不稳定的 'injector.ts'（基于 esbuild 劫持）来处理后端逻辑。",
+        "expect": "应模仿 Playground（Beta版）的稳定实现，直接将 backendVitePlugin 显式注入到 Vite 配置中。"
+    },
+    "relations": [
+        {
+            "where": "playground/vite.config.flow.mts",
+            "isProblem": 3,
+            "why": "这是稳定工作的参考实现（Beta版）。它显式地将 'backendVitePlugin' 推入插件数组，确保了插件的必然加载。"
+        },
+        {
+            "where": "Flow/src/inspector/injector.ts",
+            "isProblem": 2,
+            "why": {
+                "reason": "esbuild 劫持机制（通过 NODE_OPTIONS 和底层 require 拦截）非常脆弱，且高度依赖特定的 Node.js 版本和加载器环境。",
+                "howToFix": "保留该机制作为降级方案（Fallback），但对于 Vite 项目，主要注入手段应迁移至 proxy_loader.ts 中直接调用插件。"
+            }
+        }
+    ]
+}

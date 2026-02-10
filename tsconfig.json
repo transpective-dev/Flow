@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"module": "Node16",
+		"target": "ES2022",
+		"lib": [
+			"ES2022",
+			"DOM",
+			"DOM.Iterable"
+		],
+		"strict": true,
+		"moduleResolution": "Node16",
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"types": [
+			"node",
+			"vite/client"
+		]
+	},
+	"include": [
+		"src/**/*",
+		"vite.config.mts",
+		"esbuild.js"
+, "dist/webviews/injector.cjs"	],
+	"exclude": [
+		"node_modules",
+		".vscode-test"
+	]
+}
