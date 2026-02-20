@@ -4,8 +4,8 @@ import { join } from 'node:path'; // join path
 import { mkdtemp, rm } from 'node:fs/promises'; // make temp directory and remove temp directory
 
 export class generator {
-    
-    private tempPath: string | null = null; 
+
+    private tempPath: string | null = null;
 
     private async sandbox() {
         const baseDir = join(tmpdir(), 'flow-trace'); // find temp directory
@@ -18,36 +18,51 @@ export class generator {
 
         const sandbox = await this.sandbox(); // create sandbox
 
+        console.log('were in sandbox !: ', sandbox);
+
         return new Promise((resolve, reject) => {
-            
-             const child = spawn('npx.cmd', [
-                'tsc',
-                '--noEmit',
-                '--generateTrace', sandbox
-            ], {
-                cwd: projectPath,
-                shell: true,
-                stdio: 'inherit'
-            });
 
-            // start listening
-            child.on('close', (code) => {
+            try {
 
-                // allow error code 2 because tsc will generate trace even there is error
-                if (code === 0 || code === 2) {
-                    resolve(sandbox); // return sandbox path
-                } else {
-                    reject(new Error(`[Flow Trace]: TSC abnormal exit with code: ${code}`));
-                }
 
-            });
+                const child = spawn('npx.cmd', [
+                    'tsc',
+                    '--noEmit',
+                    '--generateTrace', sandbox
+                ], {
+                    cwd: projectPath,
+                    shell: true,
+                    stdio: 'pipe' // Change to pipe to capture output
+                });
 
-            child.on('error', (err) => {
-                reject(new Error(`[Flow Trace]: Failed to start trace process: ${err.message}`));
-            });
+                console.log('[Flow Trace Gen]: Child process spawned, PID:', child.pid);
+
+                child.stdout?.on('data', (data) => console.log('[Flow Trace Gen] stdout:', data.toString()));
+                child.stderr?.on('data', (data) => console.log('[Flow Trace Gen] stderr:', data.toString()));
+
+                // start listening
+                child.on('close', (code) => {
+
+                    // allow error code 2 because tsc will generate trace even there is error
+                    if (code === 0 || code === 2) {
+                        console.log('trace done');
+                        resolve(sandbox); // return sandbox path
+                    } else {
+                        reject(new Error(`[Flow Trace]: TSC abnormal exit with code: ${code}`));
+                    }
+
+                });
+
+                child.on('error', (err) => {
+                    reject(new Error(`[Flow Trace]: Failed to start trace process: ${err.message}`));
+                });
+            } catch (err) {
+                reject(new Error(`[Flow Trace]: Failed to start trace process: ${err}`));
+            }
         });
 
     }
+
 
     // delete trace file
     public async cleanup() {

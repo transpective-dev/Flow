@@ -1,6 +1,14 @@
 [
     {
-        "code": "newCode = newCode.replace(/(\\\\bexport\\\\s*\\\\{[^}]*)\\\\bdefineConfig\\\\b\\\\s*,?\\\\s*/g, '$1')",
-        "reason": "proxy-loader.mts Strategy C 的正则替换中存在双重转义的反斜杠 (\\\\b)。在 JavaScript 运行时，\\\\b 会被解释为字面字符 '\\b' 而不是正则的单词边界 \\b。这会导致 Strategy C 的 defineConfig 导出移除完全失效。已修复为正确的 \\b。"
+        "code": "pick({ filter: 'traceEvents' })",
+        "reason": "This filter is designed for Chrome Trace Event format (Object with traceEvents array), but TSC outputs a direct Array of events. This causes the stream to be empty."
+    },
+    {
+        "code": "event.name === 'checkSourceFile' && event.ph === 'X'",
+        "reason": "Modern TSC (and different trace modes) often use Begin (B) and End (E) phases for checkSourceFile, not just Complete (X). This logic misses many events."
+    },
+    {
+        "code": "require('stream-chain')",
+        "reason": "Using external CJS dependencies in a runtime-bundled plugin is risky if they aren't properly bundled or present in the user's node_modules."
     }
 ]

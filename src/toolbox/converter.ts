@@ -32,9 +32,15 @@ const trimFileName = (path: string) => {
     return path.split(/[\\/]/).pop() || "";
 }
 
+const calcMultiplier = (time: number) => {
+    if (time === 0) return 0;
+    return time / 1000;
+};
+
 export default {
     msFormat: microSecFormatter,
     sizeConverter,
     fileKindDetector,
-    trimFileName
+    trimFileName,
+    calcMultiplier
 }

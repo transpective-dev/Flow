@@ -53,7 +53,9 @@ export interface SourceMapInfo {
 
 export interface ImportItem {
     name: string;
-    things: Array<{ name: string; kind: ImportKind }>;
+    things?: Array<{ name: string; kind: ImportKind }>;
+    linenum: number;
+    importStatus: string;
     spend: TimeSpend;
 }
 
@@ -74,7 +76,7 @@ export interface UnionInfo {
         list: Array<{
             root: string;
             count: number;
-            linecount: number;
+            linenum: number;
         }>;
     };
 }
@@ -142,8 +144,9 @@ export interface TSCData {
 export interface Child {
     fileName: string;
     filePath: string;
-    importby: string[];
     kind: FileKind;
+    linenum: number;
+    importStatus: string;
     lines: number;
     fileSize: string;
     spend: TimeSpend;
@@ -178,27 +181,52 @@ export interface Report {
         entrypoint: string[];
         count: number;
     };
-    bundles: {
-        bundles: {
-            [key: string]: {
-                name: string;
-                path: string;
-                fileSize: string;
-                bundleTime: string;
-                disposeSpeed: string;
+    bundles: bundlePkg;
+    failedToInspect: {
+        list: Array<{
+            name: string;
+            path: string;
+        }>;
+        count: number;
+    };
+    bundle: bundle;
+}
+
+export interface bundle {
+    [key: string]: {
+        main: Child;
+        childs: Child[];
+        analysis: Analysis;
+    }
+}
+
+export interface bundlePkg {
+    chunks: {
+        [name: string]: {
+            name: string,
+            size: string,
+            att: string,
+            disposeSpeed: string,
+        }
+    },
+    assets: { // no provides for dispose Time data is because they havent
+        filecount: number,
+        filesize: number | string,
+        upperEchelon: {
+            size: {
+                [name: string]: string
             }
         }
-        total: {
-            fileSize: string;
-            bundleTime: string;
-        }
-        avgSpeed: string;
-    };
-    main: Child
-    childs: {
-        [key: string]: Child[]
-    };
-    analysis: Analysis;
+    },
+    pkg: {
+        name: string,
+        path: string,
+        filecount?: number,
+        size?: string | number,
+        att?: string | number,
+        disposeSpeed?: string | number,
+        fetchFailed?: number
+    }
 }
 
 // for ast 

@@ -1,11 +1,10 @@
 import { Worker } from "worker_threads";
 import { Child } from "./interface.ts";
 import { ast_paylaods } from "./interface.ts";
-import { join, dirname } from "path";
-import { fileURLToPath } from 'node:url';
+import { join } from "path";
+import { getDirname } from "../utils/dirname.ts";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __dirname = getDirname(import.meta.url);
 
 export let child: Child;
 

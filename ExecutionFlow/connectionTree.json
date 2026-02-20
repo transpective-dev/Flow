@@ -1,0 +1,25 @@
+{
+    "target": {
+        "where": "plugin.ts L92-128 resolveEntryOwner",
+        "problem": "BFS only returns single entry (string | null). found array collects already-visited importers, not actual entries. Cannot detect multi-entry ownership.",
+        "expect": "Function should return string[] of ALL reachable registered entries via BFS upward through importer chain."
+    },
+    "relations": [
+        {
+            "where": "plugin.ts L215-236 transform hook (ownerEntry usage)",
+            "isProblem": 1,
+            "why": {
+                "reason": "Uses single ownerEntry string. Only registers AST results to one entry. When a module is shared by multiple entries, other entries lose the module from their report.",
+                "howToFix": "Change ownerEntry: string to ownerEntries: string[]. Iterate over all entries in the analyzeTask .then() callback, calling assign.receiver and successList.push for each."
+            }
+        },
+        {
+            "where": "plugin.ts L162-182 buildStart (registerEntry population)",
+            "isProblem": 3
+        },
+        {
+            "where": "assign.ts L60-76 receiver('ast') entry registration",
+            "isProblem": 3
+        }
+    ]
+}

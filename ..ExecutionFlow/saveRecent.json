@@ -1,16 +1,13 @@
 [
     {
-        "round3": [
+        "round1": [
             {
-                "linecount": "L62-L73, L87, L102, L117",
-                "original": "Only tty polyfill via relative path",
-                "new": "nodePolyfillsPlugin handling tty and util via absolute paths",
-                "reason": "User requested static resolution for 'util' as well. Also fixed 'non-absolute path' error by using path.resolve.",
-                "implement": "Updated esbuild plugin to redirect 'tty' -> 'tty-polyfill.js' and 'util' -> 'util-proxy.js' using absolute paths."
+                "linecount": "1-108",
+                "original": "Stream-based parsing with pick filter and X-phase only logic.",
+                "new": "Async readFile with JSON.parse and stack-based B/E/X phase handling.",
+                "reason": "Fix parsing failure due to TSC output format mismatch and missing event phases.",
+                "implement": "Removed stream-chain, added FS-based loading, B/E event pairing, and output formatting."
             }
-        ],
-        "round3_feedback": {
-            "didImplement": true
-        }
+        ]
     }
 ]

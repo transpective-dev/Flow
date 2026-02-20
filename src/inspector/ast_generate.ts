@@ -7,9 +7,8 @@ import babelTraverse from '@babel/traverse';
 const traverse = (babelTraverse as any).default || babelTraverse;
 // traverse ast
 import type { AST, Child, TimeSpend } from "./interface.ts";
-import toolbox from "../toolbox.ts";
-import { exit } from "process";
-import { isObjectLiteralExpression } from "typescript";
+import toolbox from "../toolbox/converter.ts";
+
 // types
 
 
@@ -35,7 +34,8 @@ if (parentPort) {
                 const objects: any[] = [];
                 const instantiations: any[] = [];
                 let currentScope: any = null;
-                const lines = code.split(/\r\n|\r|\n/);
+                const lines = code.split(/\r?\n/);
+                const linesNoSpace = lines.map(line => line.trim());
 
                 const data: AST = {
                     fileName: payloads.file.name || "Unknown",
@@ -51,6 +51,9 @@ if (parentPort) {
 
                     ImportDeclaration(path: any) {
                         const source = path.node.source.value;
+                        console.log('filename and code: ', source, lines.length)
+                        const getContent = linesNoSpace[path.node.loc?.start.line - 1];
+                        const linenum = lines.findIndex(line => line === getContent) + 1;
                         const items = path.node.specifiers.map((spec: any) => {
                             let kind: any = 'valuable';
                             if (spec.importKind === 'type') kind = 'type';
@@ -62,13 +65,19 @@ if (parentPort) {
                         const spend: TimeSpend = { act: 0, wct: 0, wait: 0 };
 
                         if (isExist) {
-                            isExist.things.push(items[0]);
+                            isExist.things?.push(items[0]);
                             isExist.spend.act += spend.act;
                             isExist.spend.wct += spend.wct;
                             isExist.spend.wait += spend.wait;
 
                         } else {
-                            data.imports.push({ name: source, things: items, spend });
+                            data.imports.push({
+                                name: source,
+                                things: items,
+                                linenum: linenum,
+                                importStatus: 'static',
+                                spend: spend
+                            });
                         }
                     },
 
@@ -147,6 +156,27 @@ if (parentPort) {
                                 };
                                 instantiations.push(scope);
                                 currentScope = scope;
+                            }
+
+                            if (path.node.callee.type === 'Import') {
+                                const source = path.node.arguments[0].value || linesNoSpace[path.node.loc?.start.line - 1];
+                                const linenum = linesNoSpace.findIndex(line => line.includes(source)) + 1;
+                                const isExist = [...data.imports].find((item: any) => item.name === source);
+                                const spend: TimeSpend = { act: 0, wct: 0, wait: 0 };
+
+                                if (isExist) {
+                                    isExist.spend.act += spend.act;
+                                    isExist.spend.wct += spend.wct;
+                                    isExist.spend.wait += spend.wait;
+
+                                } else {
+                                    data.imports.push({
+                                        name: source,
+                                        linenum: linenum,
+                                        importStatus: 'dynamic',
+                                        spend: spend
+                                    });
+                                }
                             }
                         },
                         exit(path: any) {
