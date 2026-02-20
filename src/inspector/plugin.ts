@@ -2,7 +2,7 @@
 import type { Plugin } from "vite";
 import { writeFile } from "node:fs";
 import { resolve } from "node:path";
-import { formAssign } from "./assign.ts";
+import { formAssign, diskRegisterEntries, diskReset } from "./assign.ts";
 
 export const assign = new formAssign;
 
@@ -76,6 +76,8 @@ let successList: { [key: string]: any[] } = {};
 let moduleCount: number = 0;
 let failedList: string[] = [];
 let collectedPromises: Promise<any>[] = [];
+/** Maps normalized entry path -> entry base name (e.g. 'main.ts') */
+let entryNameMap: Map<string, string> = new Map();
 
 export const reseter = () => {
     registerEntry.clear();
@@ -83,7 +85,9 @@ export const reseter = () => {
     failedList = [];
     collectedPromises = [];
     moduleCount = 0;
+    entryNameMap = new Map();
     assign.reset();
+    diskReset();
 };
 
 // ── Entry Owner Resolution (BFS via Rollup Module Graph) ──
@@ -116,6 +120,8 @@ function resolveEntryOwner(ctx: any, id: string): string | null {
     }
     return null;
 }
+
+let failed = 0;
 
 // ── Backend Plugin (Vite) ──
 // Uses Vite's transform/buildStart/closeBundle hooks.
@@ -166,12 +172,19 @@ const backendVitePlugin = (): Plugin => {
                 inputs.push(...Object.values(options.input));
             }
 
+            // Register entries both in-memory and on-disk
+            inputs.forEach(input => {
+                const normalized = input.replace(/\\/g, '/');
+                registerEntry.add(normalized);
+                const baseName = normalized.split('/').pop() || normalized;
+                entryNameMap.set(normalized, baseName);
+            });
+
             if (inputs.length > 0) {
-                entryPath = inputs[0];
-                inputs.forEach(input => registerEntry.add(input));
+                diskRegisterEntries(inputs.map(i => i.replace(/\\/g, '/')));
             }
 
-            console.log('here is options: ', registerEntry);
+            console.log('[Flow]: Registered entries:', registerEntry);
         },
 
         // transform is called for every module — equivalent to esbuild's onLoad
@@ -196,32 +209,25 @@ const backendVitePlugin = (): Plugin => {
                     }
                 };
 
-                console.log(payloads);
-
                 moduleCount++;
-
-                // Resolve entry owner NOW (synchronous) while Rollup plugin context is valid.
-                // BFS traces importers chain back to the true entry via module graph.
-                let ownerEntry: string;
-
-                if (registerEntry.has(normalizedPath)) {
-                    ownerEntry = normalizedPath;
-                } else {
-                    const resolved = resolveEntryOwner(this, id);
-                    ownerEntry = resolved || entryPath;
-                }
 
                 const analyzeTask = analyzeCode(code, payloads).then((ast) => {
                     console.log('analysis finished');
-                    assign.receiver('ast', ownerEntry, ast);
-                    if (!successList[ownerEntry]) successList[ownerEntry] = [];
-                    successList[ownerEntry].push(ast);
+                    assign.receiver('ast', entryPath, ast);
+                    if (!successList[entryPath]) successList[entryPath] = [];
+                    successList[entryPath].push(ast);
                     return ast;
                 });
 
+                if (registerEntry.has(normalizedPath)) {
+                    entryPath = normalizedPath;
+                } else {
+                    entryPath = resolveEntryOwner(this, normalizedPath) || 'unknown';
+                }
+
                 collectedPromises.push(analyzeTask);
 
-                console.log('myEntry: ', ownerEntry);
+                console.log('myEntry: ', entryPath);
                 // return null = transparent, don't modify source
                 return null;
 
@@ -246,8 +252,6 @@ const backendVitePlugin = (): Plugin => {
         // get bundle info
         async generateBundle(options, bundle) {
             let totalSize = 0;
-
-            let failed = 0;
 
             console.log('chunk tracking... ', chunkTracker);
 
@@ -310,37 +314,30 @@ const backendVitePlugin = (): Plugin => {
             assign.receiver('pkg', '', pkg);
 
             if (!isActive) return;
-            const end = performance.now();
 
-            // Wait for all AST analysis tasks to complete
-            await Promise.allSettled(collectedPromises);
-
-            console.log('collect length: ', collectedPromises.length);
-            console.log('presave left: ', Object.keys(successList).length);
-
-            // --- Trace Linkage & Report Generation ---
-            // Ensure all analysis tasks are settled
-            if (Object.values(successList).flat().length === collectedPromises.length) {
-
-                // 2. Generate and Write Report
-                console.log('collect length: ', collectedPromises.length);
-                console.log('presave left: ', Object.keys(successList).length);
-                console.log(Object.keys(successList));
-
-                assign.receiver('other', '', { failList: failedList.map(p => ({ name: toolbox.trimFileName(p), path: p })) });
-                assign.bundledTime++;
-                console.log(`[Backend Report]: Analysis Results:`);
-
-                assign.receiver('other', '', { fetchFailed: failed });
-
-                if (!isActive) return;
-                console.log('show registers: ', registerEntry);
-
-                await assign.write(registerEntry.size, registerEntry, {root: config.root});
-            }
+            // generateBundle done — closeBundle will finalize
         },
 
-        closeBundle() {
+        async closeBundle() {
+
+            if (!isActive) return;
+
+            // Wait for all async AST analysis tasks to finish
+            await Promise.allSettled(collectedPromises);
+
+            console.log('[Flow closeBundle]: collectedPromises settled:', collectedPromises.length);
+
+            // Accumulate common metadata
+            assign.receiver('other', '', { failList: failedList.map(p => ({ name: toolbox.trimFileName(p), path: p })) });
+            assign.receiver('other', '', { fetchFailed: failed });
+
+            console.log('[Flow closeBundle]: writing per-entry reports for entries:', Array.from(registerEntry));
+
+            // Write one file per entry that was processed in this build
+            for (const entryPath of registerEntry) {
+                const entryName = entryNameMap.get(entryPath) || entryPath.split('/').pop() || 'unknown';
+                await assign.writeEntry(entryName, { root: config.root });
+            }
         }
     };
 

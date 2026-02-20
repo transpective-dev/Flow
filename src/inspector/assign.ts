@@ -1,12 +1,57 @@
 import type { Report, bundle, Child } from "./interface.ts";
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readdirSync, statSync } from "node:fs";
 import toolbox from '../toolbox/converter.ts';
 import { parseTrace } from "./trace_parser.mts";
 
 // Using a fixed string for cross-process signal detection
 export const successMsg = "[Flow Inspector]: Report generated successfully.";
+
+// --- Disk Coordination Helpers ---
+// Files written to <cwd>/.flow/ so multiple processes can share state.
+
+const flowDir = () => join(process.cwd(), '.flow');
+const registeredEntriesPath = () => join(flowDir(), 'registered_entries.json');
+const writtenCountPath = () => join(flowDir(), 'written_count.json');
+
+function ensureFlowDir() {
+    const dir = flowDir();
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+}
+
+/** Merges new entries into the on-disk registered_entries list. */
+export function diskRegisterEntries(entries: string[]) {
+    ensureFlowDir();
+    const path = registeredEntriesPath();
+    let existing: string[] = [];
+    try { existing = JSON.parse(readFileSync(path, 'utf8')); } catch { /* first write */ }
+    const merged = Array.from(new Set([...existing, ...entries]));
+    writeFileSync(path, JSON.stringify(merged, null, 2));
+}
+
+/** Returns the expected total number of entries from disk. */
+function diskGetExpectedTotal(): number {
+    try { return (JSON.parse(readFileSync(registeredEntriesPath(), 'utf8')) as string[]).length; }
+    catch { return 0; }
+}
+
+/** Increments disk written-count and returns new value. */
+function diskIncrementWrittenCount(): number {
+    ensureFlowDir();
+    const path = writtenCountPath();
+    let count = 0;
+    try { count = JSON.parse(readFileSync(path, 'utf8')).count ?? 0; } catch { /* first write */ }
+    count++;
+    writeFileSync(path, JSON.stringify({ count }));
+    return count;
+}
+
+/** Resets disk coordination files for a fresh build. Call before reseter(). */
+export function diskReset() {
+    ensureFlowDir();
+    writeFileSync(registeredEntriesPath(), JSON.stringify([]));
+    writeFileSync(writtenCountPath(), JSON.stringify({ count: 0 }));
+}
 
 let form: Report = {
     entrypoint: {
@@ -193,77 +238,59 @@ export class formAssign {
         this.bundledTime = 0;
     }
 
-    public async write(expectedEntries: number, entrys: Set<string>, payloads: { root: string }) {
+    /**
+     * Writes a JSON report for a single entry and coordinates cross-process completion.
+     * Emits successMsg to stdout when all entries across all processes have been written.
+     */
+    public async writeEntry(entryName: string, payloads: { root: string }) {
 
-        console.log('were in write!');
-        console.log(expectedEntries);
-        console.log(this.bundledTime);
-
-        form.entrypoint.count = expectedEntries;
-        form.entrypoint.entrypoint = Array.from(entrys);
-
-        // Pending: wait until all entries have completed generateBundle
-        if (this.bundledTime <= expectedEntries) {
-            console.log('were in write if!');
-            try {
-                await new Promise<void>((resolve) => {
-                    console.log('still in out', expectedEntries, this.bundledTime);
-                    const pending = setInterval(() => {
-                        if (this.bundledTime >= expectedEntries) {
-
-                            form.bundles.pkg.filecount = Object.keys(form.bundles.chunks).length + form.bundles.assets.filecount;
-
-                            // Calculate total ATT from chunks
-                            const totalAtt = Object.values(form.bundles.chunks).reduce((sum, i) => sum + parseFloat(i.att), 0);
-                            form.bundles.pkg.att = totalAtt.toFixed(2) + 'ms';
-
-                            // Calculate Size (already accumulated as number in pkg.size)
-                            const totalSize = form.bundles.pkg.size as number;
-                            form.bundles.pkg.size = totalSize.toFixed(2) + 'KB';
-
-                            // Calculate Dispose Speed
-                            // Speed = Size (KB) / Time (s)
-                            const timeInSeconds = toolbox.calcMultiplier(totalAtt);
-                            const speed = timeInSeconds > 0 ? totalSize / timeInSeconds : 0;
-
-                            form.bundles.pkg.disposeSpeed = speed.toFixed(2) + 'KB/s';
-
-                            // Format assets total before writing
-                            const assets = form.bundles.assets;
-                            assets.filesize = (assets.filesize as number).toFixed(2) + 'KB';
-
-                            clearInterval(pending);
-
-                            console.log('done!');
-                            resolve();
-                        }
-                    }, 10000);
-                    pending;
-                });
-            } catch (error) {
-                console.log(error);
-            }
-        }
-
-        console.log('bundletime: ', this.bundledTime);
-
+        // Run TSC trace analysis before writing
         try {
             console.log('[Flow Trace]: Starting TSC Trace analysis...');
-            const traceResults = await parseTrace(payloads.root); // Guaranteed blocking via await
+            const traceResults = await parseTrace(payloads.root);
             if (traceResults && traceResults.length > 0) {
-                console.log('[Flow Trace]: Trace data received, integrating into report.: ', traceResults);
                 this.receiver('tsc', '', traceResults);
                 console.log('[Flow Trace]: Trace integrated successfully.');
             } else {
-                console.log('[Flow Trace]: No trace data returned (this is acceptable).');
+                console.log('[Flow Trace]: No trace data (acceptable).');
             }
         } catch (e) {
-            console.log('trace generate failed by: ', e);
+            console.log('[Flow Trace]: trace generate failed by: ', e);
         }
 
-        const dumpPath = join(process.cwd(), 'flow-debug-dump.json');
-        writeFileSync(dumpPath, JSON.stringify(form, null, 2));
+        // Set entrypoint metadata from the current in-memory form
+        const entryData: Report = {
+            ...form,
+            entrypoint: {
+                entrypoint: [entryName],
+                count: 1
+            }
+        };
 
-        console.log(successMsg);
+        // Sanitize entry name for safe filename
+        const safeName = entryName.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_{2,}/g, '_');
+        const dumpPath = join(process.cwd(), '.flow', 'entries',  `flow-report-${safeName}.json`);
+        writeFileSync(dumpPath, JSON.stringify(entryData, null, 2));
+        console.log(`[Flow Inspector]: Written entry report → ${dumpPath}`);
+
+        // Coordinate completion across all processes via disk
+        const written = diskIncrementWrittenCount();
+        const expected = diskGetExpectedTotal();
+
+        console.log(`[Flow Inspector]: Progress ${written}/${expected} entries written.`);
+
+        if (written >= expected && expected > 0) {
+            console.log(successMsg);
+        }
+    }
+
+    /** Legacy write — kept for backward compat. Delegates to writeEntry. */
+    public async write(expectedEntries: number, entrys: Set<string>, payloads: { root: string }) {
+
+        console.log('[Flow Inspector (legacy write)]: delegating to writeEntry...');
+        for (const entry of entrys) {
+            const entryName = entry.replace(/\\/g, '/').split('/').pop() || 'unknown';
+            await this.writeEntry(entryName, payloads);
+        }
     }
 }
