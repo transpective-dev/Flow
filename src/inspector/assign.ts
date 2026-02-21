@@ -66,7 +66,7 @@ function diskIncrementWrittenCount(): number {
 export function diskReset(root?: string) {
     if (root) setFlowRoot(root);
     ensureFlowDir();
-    console.log('[::debug] diskReset called — clearing registered_entries and written_count', customRoot );
+    console.log('[::debug] diskReset called — clearing registered_entries and written_count', customRoot);
     writeFileSync(registeredEntriesPath(), JSON.stringify([]));
     writeFileSync(writtenCountPath(), JSON.stringify({ count: 0 }));
 }
@@ -133,114 +133,117 @@ export class formAssign {
 
         const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
 
-        const f = forms[entryName];
+        // If 'entryName' is empty string, broadcast the update to all actively known forms
+        const targetForms = entryName ? [forms[entryName]] : Object.values(forms);
 
-        switch (from) {
-            case 'ast':
+        targetForms.forEach(f => {
+            if (!f) return;
 
-                console.log('we are in receiver!');
+            switch (from) {
+                case 'ast':
 
+                    console.log('we are in receiver!');
 
-                if (entryName === payloads.fileName) {
-                    f.bundle.main = payloads;
-                } else {
-                    f.bundle.childs.push(payloads);
-                }
+                    if (entryName === payloads.fileName) {
+                        f.bundle.main = payloads;
+                    } else {
+                        f.bundle.childs.push(payloads);
+                    }
 
-                break;
-            case 'tsc':
+                    break;
+                case 'tsc':
 
-                console.log('here is tsc!');
-                // payloads is expected to be an array of { file: string, duration: { duration: number, unit: string } }
-                if (!Array.isArray(payloads)) return;
+                    console.log('here is tsc!');
+                    // payloads is expected to be an array of { file: string, duration: { duration: number, unit: string } }
+                    if (!Array.isArray(payloads)) return;
 
-                try {
-                    payloads.forEach(trace => {
-                        const traceFile = (trace.file || '').replace(/\\/g, '/');
-                        const traceFileName = toolbox.trimFileName(traceFile);
+                    try {
+                        payloads.forEach(trace => {
+                            const traceFile = (trace.file || '').replace(/\\/g, '/');
+                            const traceFileName = toolbox.trimFileName(traceFile);
 
-                        if (!traceFileName) return;
+                            if (!traceFileName) return;
 
-                        // Deep Check: Iterate through ALL entry rooms to update diagnostics
-                        const currentBundle = f.bundle;
-                        // Check main
-                        if (currentBundle.main?.fileName === traceFileName) {
-                            currentBundle.main.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
-                        }
+                            // Deep Check: Iterate through ALL entry rooms to update diagnostics
+                            const currentBundle = f.bundle;
+                            // Check main
+                            if (currentBundle.main?.fileName === traceFileName) {
+                                currentBundle.main.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
+                            }
 
-                        // Check childs
-                        const target = currentBundle.childs.find((c: any) => c.fileName === traceFileName);
-                        if (target) {
-                            target.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
-                        }
-                    });
-                } catch (error) {
-                    console.error('Error processing trace:', error);
-                }
+                            // Check childs
+                            const target = currentBundle.childs.find((c: any) => c.fileName === traceFileName);
+                            if (target) {
+                                target.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
+                            }
+                        });
+                    } catch (error) {
+                        console.error('Error processing trace:', error);
+                    }
 
-                break;
-            case 'pkg':
-                f.bundles.pkg.name = payloads.name;
-                f.bundles.pkg.path = payloads.path;
-                f.bundles.pkg.size = (f.bundles.pkg.size as number) + payloads.size;
-                break;
-            case 'other':
-                if (payloads.fetchFailed) {
-                    f.bundles.pkg.fetchFailed ? f.bundles.pkg.fetchFailed += payloads.fetchFailed : f.bundles.pkg.fetchFailed = payloads.fetchFailed;
-                };
-
-                if (payloads.failList) {
-                    f.failedToInspect.list = payloads.failList;
-                    f.failedToInspect.count = payloads.failList.length;
-                }
-                break;
-            case 'content':
-                // Plugin now sends raw numbers, we format them here for chunks if needed, 
-                // BUT chunks definition in interface is strings. 
-                // So we format it back to string for consistency with existing chunk interface
-                f.bundles.chunks[payloads.name] = {
-                    ...payloads,
-                    size: payloads.size.toFixed(2) + 'KB',
-                    att: payloads.att.toFixed(2) + 'ms',
-                    disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
-                };
-
-                console.log('payloads: ', payloads);
-
-                console.log('received chunks');
-                break;
-
-            case 'asset':
-                const asset = f.bundles.assets;
-
-                // 1. Accumulate Values
-                asset.filecount++;
-                asset.filesize += payloads.size;
-
-                // 2. Update Top 3 (Rolling Leaderboard)
-                const updateTop3 = (category: 'size', key: string, value: number) => {
-                    const params = {
-                        size: 'KB'
+                    break;
+                case 'pkg':
+                    f.bundles.pkg.name = payloads.name;
+                    f.bundles.pkg.path = payloads.path;
+                    f.bundles.pkg.size = (f.bundles.pkg.size as number) + payloads.size;
+                    break;
+                case 'other':
+                    if (payloads.fetchFailed) {
+                        f.bundles.pkg.fetchFailed ? f.bundles.pkg.fetchFailed += payloads.fetchFailed : f.bundles.pkg.fetchFailed = payloads.fetchFailed;
                     };
 
-                    const target = asset.upperEchelon[category];
-                    const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
+                    if (payloads.failList) {
+                        f.failedToInspect.list = payloads.failList;
+                        f.failedToInspect.count = payloads.failList.length;
+                    }
+                    break;
+                case 'content':
+                    // Plugin now sends raw numbers, we format them here for chunks if needed, 
+                    // BUT chunks definition in interface is strings. 
+                    // So we format it back to string for consistency with existing chunk interface
+                    f.bundles.chunks[payloads.name] = {
+                        ...payloads,
+                        size: payloads.size.toFixed(2) + 'KB',
+                        att: payloads.att.toFixed(2) + 'ms',
+                        disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
+                    };
 
-                    arr.push({ key, value });
-                    arr.sort((a, b) => b.value - a.value); // Descending
-                    if (arr.length > 3) arr.pop(); // Keep top 3
+                    console.log('payloads: ', payloads);
 
-                    // Reconstruct object
-                    const newObj: any = {};
-                    arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
-                    asset.upperEchelon[category] = newObj;
-                };
+                    console.log('received chunks');
+                    break;
 
-                updateTop3('size', payloads.name, payloads.size);
+                case 'asset':
+                    const asset = f.bundles.assets;
 
-                break;
-        }
+                    // 1. Accumulate Values
+                    asset.filecount++;
+                    asset.filesize += payloads.size;
 
+                    // 2. Update Top 3 (Rolling Leaderboard)
+                    const updateTop3 = (category: 'size', key: string, value: number) => {
+                        const params = {
+                            size: 'KB'
+                        };
+
+                        const target = asset.upperEchelon[category];
+                        const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
+
+                        arr.push({ key, value });
+                        arr.sort((a, b) => b.value - a.value); // Descending
+                        if (arr.length > 3) arr.pop(); // Keep top 3
+
+                        // Reconstruct object
+                        const newObj: any = {};
+                        arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
+                        asset.upperEchelon[category] = newObj;
+                    };
+
+                    updateTop3('size', payloads.name, payloads.size);
+
+                    break;
+            }
+        });
     }
 
     public bundledTime = 0;

@@ -202,6 +202,7 @@ const backendVitePlugin = (): Plugin => {
             }
 
             console.log('[Flow]: Registered entries:', registerEntry);
+            console.log('[Flow]: inputs', inputs);
 
             entryPath = inputs[0];
 
@@ -265,6 +266,12 @@ const backendVitePlugin = (): Plugin => {
 
             console.log('chunk tracking... ', chunkTracker);
 
+            // 1. Initialize all known entries first so they are ready to receive broadcast data (chunks/assets/pkg)
+            for (const ep of registerEntry) {
+                const entryName = entryNameMap.get(ep) || toolbox.trimFileName(ep) || 'unknown';
+                assign.initialize(entryName);
+            }
+
             try {
                 for (const [fileName, asset] of Object.entries(bundle)) {
 
@@ -282,7 +289,7 @@ const backendVitePlugin = (): Plugin => {
                             name: fileName,
                             size: sizeInKB, // number
                             att: chunkDuration, // number
-                            disposeSpeed: chunkDuration ? sizeInKB / (chunkDuration / 1000) : 0// number
+                            disposeSpeed: chunkDuration ? sizeInKB / (chunkDuration / 1000) : 0 // number
                         };
 
                         assign.receiver('content', '', content);
@@ -325,17 +332,11 @@ const backendVitePlugin = (): Plugin => {
 
             if (!isActive) return;
 
-            // generateBundle done — closeBundle will finalize
-        },
-
-        async closeBundle() {
-
-            if (!isActive) return;
-
             // Wait for all async AST analysis tasks to finish
+            // Done here in generateBundle (not closeBundle) to prevent lifecycle hook blocking
             await Promise.allSettled(collectedPromises);
 
-            console.log('[Flow closeBundle]: collectedPromises settled:', collectedPromises.length);
+            console.log('[Flow generateBundle]: collectedPromises settled:', collectedPromises.length);
 
             for (let i of taskQueue) {
                 let entry = 'unknown';
@@ -352,17 +353,17 @@ const backendVitePlugin = (): Plugin => {
                 successList[entry].push(i.payloads);
             }
 
-            // Accumulate common metadata
-            // assign.receiver('other', '', { failList: failedList.map(p => ({ name: toolbox.trimFileName(p), path: p })) });
-            // assign.receiver('other', '', { fetchFailed: failed });
-
-            console.log('[Flow closeBundle]: writing per-entry reports for entries:', Array.from(registerEntry));
+            console.log('[Flow generateBundle]: writing per-entry reports for entries:', Array.from(registerEntry));
 
             // Write one file per entry that was processed in this build
-            for (const entryPath of registerEntry) {
-                const entryName = entryNameMap.get(entryPath) || toolbox.trimFileName(entryPath) || 'unknown';
+            for (const ep of registerEntry) {
+                const entryName = entryNameMap.get(ep) || toolbox.trimFileName(ep) || 'unknown';
                 await assign.writeEntry(entryName, { root: config.root });
             }
+        },
+
+        closeBundle() {
+            // intentionally empty — all work moved to generateBundle to prevent lifecycle blocking
         }
     };
 
