@@ -185,6 +185,8 @@ const backendVitePlugin = (): Plugin => {
             }
 
             console.log('[Flow]: Registered entries:', registerEntry);
+
+            entryPath = inputs[0];
         },
 
         // transform is called for every module — equivalent to esbuild's onLoad
@@ -197,10 +199,21 @@ const backendVitePlugin = (): Plugin => {
                 // skip node_modules
                 if (id.includes('node_modules')) return null;
 
-                // only target source files
-                if (!/\.(ts|js|tsx|jsx|vue)$/.test(id)) return null;
+                // only target source files (allow query params like ?vue&type=script)
+                if (!/\.(ts|js|tsx|jsx|vue)($|\?)/.test(id)) return null;
 
                 const normalizedPath = id.replace(/\\/g, '/');
+
+                await (() => {
+                    if (registerEntry.has(normalizedPath)) {
+                        entryPath = normalizedPath;
+                    } else {
+                        entryPath = resolveEntryOwner(this, normalizedPath) || 'unknown';
+                    }
+                })();
+                
+                console.log('entryPath: ', entryPath);
+                assign.initialize(entryPath);
 
                 const payloads: ast_paylaods = {
                     file: {
@@ -211,19 +224,19 @@ const backendVitePlugin = (): Plugin => {
 
                 moduleCount++;
 
+
                 const analyzeTask = analyzeCode(code, payloads).then((ast) => {
-                    console.log('analysis finished');
-                    assign.receiver('ast', entryPath, ast);
-                    if (!successList[entryPath]) successList[entryPath] = [];
-                    successList[entryPath].push(ast);
+                    try {
+                        console.log('analysis finished');
+                        assign.receiver('ast', entryPath, ast);
+                        if (!successList[entryPath]) successList[entryPath] = [];
+                        successList[entryPath].push(ast);
+                    } catch (e) {
+                        console.log(e);
+                    }
                     return ast;
                 });
 
-                if (registerEntry.has(normalizedPath)) {
-                    entryPath = normalizedPath;
-                } else {
-                    entryPath = resolveEntryOwner(this, normalizedPath) || 'unknown';
-                }
 
                 collectedPromises.push(analyzeTask);
 
@@ -328,8 +341,8 @@ const backendVitePlugin = (): Plugin => {
             console.log('[Flow closeBundle]: collectedPromises settled:', collectedPromises.length);
 
             // Accumulate common metadata
-            assign.receiver('other', '', { failList: failedList.map(p => ({ name: toolbox.trimFileName(p), path: p })) });
-            assign.receiver('other', '', { fetchFailed: failed });
+            // assign.receiver('other', '', { failList: failedList.map(p => ({ name: toolbox.trimFileName(p), path: p })) });
+            // assign.receiver('other', '', { fetchFailed: failed });
 
             console.log('[Flow closeBundle]: writing per-entry reports for entries:', Array.from(registerEntry));
 

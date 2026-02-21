@@ -193,11 +193,9 @@ export interface Report {
 }
 
 export interface bundle {
-    [key: string]: {
-        main: Child;
-        childs: Child[];
-        analysis: Analysis;
-    }
+    main: Child;
+    childs: Child[];
+    analysis: Analysis;
 }
 
 export interface bundlePkg {

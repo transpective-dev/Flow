@@ -53,6 +53,9 @@ export function diskReset() {
     writeFileSync(writtenCountPath(), JSON.stringify({ count: 0 }));
 }
 
+let forms: Record<string, Report> = {};
+
+// report temp
 let form: Report = {
     entrypoint: {
         entrypoint: [],
@@ -81,12 +84,7 @@ let form: Report = {
         list: [],
         count: 0
     },
-    bundle: {} as bundle
-};
-
-const initBundle = (key: string) => {
-
-    return form.bundle[key] = {
+    bundle: {
         main: {} as Child,
         childs: [],
         analysis: {
@@ -95,28 +93,39 @@ const initBundle = (key: string) => {
             topImporters: [],
             aboveOfAverage: { percentage: 0, list: [] }
         }
-    };
-
+    }
 };
 
 
 export class formAssign {
 
+    public initialize(entry: string) {
+        const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
+        if (!forms[entryName]) {
+            // Recommendation for cloning: 
+            // - structuredClone() is the modern native way (Node 17+)
+            // - JSON.parse(JSON.stringify(o)) is the classic way
+            // - _.cloneDeep for libraries
+            forms[entryName] = structuredClone(form);
+        }
+    }
+
     public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content' | 'asset', entry: string, payloads: any) {
+
+        const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
+
+        const f = forms[entryName];
 
         switch (from) {
             case 'ast':
 
                 console.log('we are in receiver!');
 
-                const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
-
-                form.bundle[entryName] = (form.bundle[entryName] || initBundle(entryName));
 
                 if (entryName === payloads.fileName) {
-                    form.bundle[entryName].main = payloads;
+                    f.bundle.main = payloads;
                 } else {
-                    form.bundle[entryName].childs.push(payloads);
+                    f.bundle.childs.push(payloads);
                 }
 
                 break;
@@ -133,20 +142,17 @@ export class formAssign {
 
                         if (!traceFileName) return;
 
-                        // Traverse bundles to find matching module
-                        for (const entry in form.bundle) {
-                            const bundle = form.bundle[entry];
+                        // Deep Check: Iterate through ALL entry rooms to update diagnostics
+                        const currentBundle = f.bundle;
+                        // Check main
+                        if (currentBundle.main?.fileName === traceFileName) {
+                            currentBundle.main.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
+                        }
 
-                            // Check main
-                            if (bundle.main.fileName === traceFileName) {
-                                bundle.main.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
-                            }
-
-                            // Check childs
-                            const target = bundle.childs.find(c => c.fileName === traceFileName);
-                            if (target) {
-                                target.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
-                            }
+                        // Check childs
+                        const target = currentBundle.childs.find((c: any) => c.fileName === traceFileName);
+                        if (target) {
+                            target.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
                         }
                     });
                 } catch (error) {
@@ -155,25 +161,25 @@ export class formAssign {
 
                 break;
             case 'pkg':
-                form.bundles.pkg.name = payloads.name;
-                form.bundles.pkg.path = payloads.path;
-                form.bundles.pkg.size = (form.bundles.pkg.size as number) + payloads.size;
+                f.bundles.pkg.name = payloads.name;
+                f.bundles.pkg.path = payloads.path;
+                f.bundles.pkg.size = (f.bundles.pkg.size as number) + payloads.size;
                 break;
             case 'other':
                 if (payloads.fetchFailed) {
-                    form.bundles.pkg.fetchFailed ? form.bundles.pkg.fetchFailed += payloads.fetchFailed : form.bundles.pkg.fetchFailed = payloads.fetchFailed;
+                    f.bundles.pkg.fetchFailed ? f.bundles.pkg.fetchFailed += payloads.fetchFailed : f.bundles.pkg.fetchFailed = payloads.fetchFailed;
                 };
 
                 if (payloads.failList) {
-                    form.failedToInspect.list = payloads.failList;
-                    form.failedToInspect.count = payloads.failList.length;
+                    f.failedToInspect.list = payloads.failList;
+                    f.failedToInspect.count = payloads.failList.length;
                 }
                 break;
             case 'content':
                 // Plugin now sends raw numbers, we format them here for chunks if needed, 
                 // BUT chunks definition in interface is strings. 
                 // So we format it back to string for consistency with existing chunk interface
-                form.bundles.chunks[payloads.name] = {
+                f.bundles.chunks[payloads.name] = {
                     ...payloads,
                     size: payloads.size.toFixed(2) + 'KB',
                     att: payloads.att.toFixed(2) + 'ms',
@@ -186,7 +192,7 @@ export class formAssign {
                 break;
 
             case 'asset':
-                const asset = form.bundles.assets;
+                const asset = f.bundles.assets;
 
                 // 1. Accumulate Values
                 asset.filecount++;
@@ -221,20 +227,7 @@ export class formAssign {
     public bundledTime = 0;
 
     public reset() {
-        form.entrypoint = { entrypoint: [], count: 0 };
-        form.bundles = {
-            chunks: {},
-            assets: {
-                filecount: 0,
-                filesize: 0,
-                upperEchelon: {
-                    size: {}
-                }
-            },
-            pkg: { name: "", path: "", filecount: 0, size: 0, att: 0, disposeSpeed: 0, fetchFailed: 0 }
-        };
-        form.failedToInspect = { list: [], count: 0 };
-        form.bundle = {};
+        forms = {}; // Clear all isolated forms
         this.bundledTime = 0;
     }
 
@@ -258,18 +251,14 @@ export class formAssign {
             console.log('[Flow Trace]: trace generate failed by: ', e);
         }
 
-        // Set entrypoint metadata from the current in-memory form
-        const entryData: Report = {
-            ...form,
-            entrypoint: {
-                entrypoint: [entryName],
-                count: 1
-            }
-        };
+        // Set entrypoint metadata from the specific isolated form
+        console.log(entryName);
+        console.log(forms);
+        const entryData = forms[entryName];
 
         // Sanitize entry name for safe filename
         const safeName = entryName.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_{2,}/g, '_');
-        const dumpPath = join(process.cwd(), '.flow', 'entries',  `flow-report-${safeName}.json`);
+        const dumpPath = join(process.cwd(), '.flow', 'entries', `flow-report-${safeName}.json`);
         writeFileSync(dumpPath, JSON.stringify(entryData, null, 2));
         console.log(`[Flow Inspector]: Written entry report → ${dumpPath}`);
 
