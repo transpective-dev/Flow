@@ -30,11 +30,15 @@ const fileKindDetector = (p: string) => {
 
 const trimFileName = (path: string) => {
     return path.split(/[\\/]/).pop() || "";
-}
+};
 
 const calcMultiplier = (time: number) => {
     if (time === 0) return 0;
     return time / 1000;
+};
+
+const isPluginContext = (ctx: unknown): ctx is { getModuleInfo: Function } => {
+    return !!ctx && typeof ctx === 'object' && 'getModuleInfo' in ctx && typeof (ctx as any).getModuleInfo === 'function';
 };
 
 export default {
@@ -42,5 +46,6 @@ export default {
     sizeConverter,
     fileKindDetector,
     trimFileName,
-    calcMultiplier
-}
+    calcMultiplier,
+    isPluginContext
+};

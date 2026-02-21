@@ -10,9 +10,24 @@ export const successMsg = "[Flow Inspector]: Report generated successfully.";
 // --- Disk Coordination Helpers ---
 // Files written to <cwd>/.flow/ so multiple processes can share state.
 
-const flowDir = () => join(process.cwd(), '.flow');
+let customRoot: string | null = null;
+export const setFlowRoot = (root: string) => { customRoot = root; };
+export const flowDir = () => join(customRoot || process.cwd(), '.flow');
 const registeredEntriesPath = () => join(flowDir(), 'registered_entries.json');
 const writtenCountPath = () => join(flowDir(), 'written_count.json');
+
+export function skippedActive(config: any, status: boolean) {
+    let dumpPath = join(flowDir(), 'config_dump_skipped.json');
+    if (status) {
+        dumpPath = join(flowDir(), 'config_dump_active.json');
+    }
+    writeFileSync(dumpPath, JSON.stringify({
+        build: config?.build,
+        define: config?.define,
+        env: config?.env
+    }, null, 2));
+    console.log('[::debug] Dumped skipped config to', dumpPath);
+}
 
 function ensureFlowDir() {
     const dir = flowDir();
@@ -26,6 +41,7 @@ export function diskRegisterEntries(entries: string[]) {
     let existing: string[] = [];
     try { existing = JSON.parse(readFileSync(path, 'utf8')); } catch { /* first write */ }
     const merged = Array.from(new Set([...existing, ...entries]));
+    console.log('[::debug] diskRegisterEntries | existing:', existing, '| new:', entries, '| merged:', merged);
     writeFileSync(path, JSON.stringify(merged, null, 2));
 }
 
@@ -47,8 +63,10 @@ function diskIncrementWrittenCount(): number {
 }
 
 /** Resets disk coordination files for a fresh build. Call before reseter(). */
-export function diskReset() {
+export function diskReset(root?: string) {
+    if (root) setFlowRoot(root);
     ensureFlowDir();
+    console.log('[::debug] diskReset called — clearing registered_entries and written_count', customRoot );
     writeFileSync(registeredEntriesPath(), JSON.stringify([]));
     writeFileSync(writtenCountPath(), JSON.stringify({ count: 0 }));
 }
@@ -101,6 +119,7 @@ export class formAssign {
 
     public initialize(entry: string) {
         const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
+        console.log('who initialized: ', entryName, entry);
         if (!forms[entryName]) {
             // Recommendation for cloning: 
             // - structuredClone() is the modern native way (Node 17+)
@@ -138,7 +157,7 @@ export class formAssign {
                 try {
                     payloads.forEach(trace => {
                         const traceFile = (trace.file || '').replace(/\\/g, '/');
-                        const traceFileName = traceFile.split('/').pop();
+                        const traceFileName = toolbox.trimFileName(traceFile);
 
                         if (!traceFileName) return;
 
@@ -269,7 +288,18 @@ export class formAssign {
         console.log(`[Flow Inspector]: Progress ${written}/${expected} entries written.`);
 
         if (written >= expected && expected > 0) {
-            console.log(successMsg);
+            console.log(`[Flow Inspector]: All reports written. Entering 10s hesitation wait...`);
+            const currentBundleTime = this.bundledTime;
+
+            await new Promise((resolve) => setTimeout(() => resolve(''), 10000));
+
+            if (this.bundledTime === currentBundleTime) {
+                console.log(`[Flow Inspector]: No further builds detected in 10s. Finishing.`);
+                console.log(successMsg);
+            } else {
+                console.log(`[Flow Inspector]: Build restarted during wait (${currentBundleTime} -> ${this.bundledTime}), aborting exit signal.`);
+            }
+
         }
     }
 
@@ -278,7 +308,7 @@ export class formAssign {
 
         console.log('[Flow Inspector (legacy write)]: delegating to writeEntry...');
         for (const entry of entrys) {
-            const entryName = entry.replace(/\\/g, '/').split('/').pop() || 'unknown';
+            const entryName = toolbox.trimFileName(entry.replace(/\\/g, '/')) || 'unknown';
             await this.writeEntry(entryName, payloads);
         }
     }

@@ -15,7 +15,7 @@ export function isBackendBuild(cfg: any): boolean {
     const target = cfg.build?.target;
     if (target) {
         const targets = Array.isArray(target) ? target : [target];
-        if (targets.some((t: string) => 
+        if (targets.some((t: string) =>
             String(t).toLowerCase().includes('node')
         )) {
             return true;
@@ -25,12 +25,12 @@ export function isBackendBuild(cfg: any): boolean {
     // Strongest signal: external includes Node built-ins (common in backend/main/preload)
     const external = cfg.build?.rollupOptions?.external;
     if (external) {
-        const externals = typeof external === 'function' 
+        const externals = typeof external === 'function'
             ? []  // Can't statically analyze function form
             : Array.isArray(external) ? external : [external];
 
         const nodeBuiltins = ['fs', 'path', 'crypto', 'os', 'electron', 'child_process', 'net', 'http'];
-        if (externals.some((ext: any) => 
+        if (externals.some((ext: any) =>
             typeof ext === 'string' && nodeBuiltins.some(builtin => ext.includes(builtin))
         )) {
             return true;
@@ -40,8 +40,8 @@ export function isBackendBuild(cfg: any): boolean {
     // Backward-compatible fallback for Electron-specific targets
     if (target) {
         const targets = Array.isArray(target) ? target : [target];
-        if (targets.some((t: string) => 
-            String(t).toLowerCase().includes('electron-main') || 
+        if (targets.some((t: string) =>
+            String(t).toLowerCase().includes('electron-main') ||
             String(t).toLowerCase().includes('electron-preload')
         )) {
             return true;

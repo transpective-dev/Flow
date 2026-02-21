@@ -15,9 +15,7 @@ export let payloads: Report;
 // start inspection
 export const startIns = async (root: string, signal: AbortSignal): Promise<{ success: boolean | 'abort', code: number }> => {
 
-    reseter();
-
-    console.log(resolvedDirname);
+    reseter(root);
 
     // ── Loader-based injection (ported from flow-beta) ──
     // Instead of passing --config (which leaks to electron-builder),
@@ -53,21 +51,31 @@ export const startIns = async (root: string, signal: AbortSignal): Promise<{ suc
 
         try {
 
-            // build directly. bypass exit by error.
             // Priority chain (fastest → slowest):
             //   1. node + absolute vite.js path (bypasses npx overhead entirely)
             //   2. node + node_modules/.bin/vite (cross-platform bin shim)
             //   3. npx.cmd vite (slowest, cold-start ~60s, last resort)
             let spawnCmd = 'npx.cmd';
             let spawnArgs: string[] = ['vite', launchCmd || 'build'];
+            let useShell = true;
+            let nodeOpts = process.env.NODE_OPTIONS ? process.env.NODE_OPTIONS + ' ' : '';
 
             try {
                 const { existsSync } = await import('node:fs');
                 const { join, dirname } = await import('node:path');
                 const { createRequire } = await import('node:module');
 
-                const _require = createRequire(import.meta.url);
-                const vitePkgPath = _require.resolve('vite/package.json');
+                // Fallback for CommonJS environments (like extension.cjs) where import.meta.url is undefined
+                let _require: typeof require;
+                if (typeof require !== 'undefined') {
+                    _require = require;
+                } else {
+                    // @ts-ignore - TS complains about import.meta.url in CJS mode initially
+                    _require = createRequire(import.meta.url);
+                }
+
+                // Resolve against the target workspace directory so it always finds the project's vite binary
+                const vitePkgPath = _require.resolve('vite/package.json', { paths: [root] });
                 const viteRoot = dirname(vitePkgPath);
 
                 // Option 1: Direct bin/vite.js (fastest — no shim overhead)
@@ -77,17 +85,23 @@ export const startIns = async (root: string, signal: AbortSignal): Promise<{ suc
                 const shimBin = join(viteRoot, '../../.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
 
                 if (existsSync(directBin)) {
-                    spawnCmd = process.execPath; // current node binary — guaranteed to exist
-                    spawnArgs = [directBin, launchCmd || 'build'];
+                    spawnCmd = 'node'; // Use system Node
+                    // Direct argument injection bypasses all CMD/Env parsing bugs with paths containing spaces
+                    spawnArgs = ['--import', loaderUrl, directBin, launchCmd || 'build'];
+                    useShell = false;
                     console.log('[Flow Hub]: ⚡ Option 1 — Direct node + vite.js');
                 } else if (existsSync(shimBin)) {
                     spawnCmd = shimBin;
                     spawnArgs = [launchCmd || 'build'];
+                    nodeOpts += `--import "${loaderUrl}"`;
+                    useShell = true;
                     console.log('[Flow Hub]: 🔶 Option 2 — .bin/vite shim');
                 } else {
+                    nodeOpts += `--import "${loaderUrl}"`;
                     console.log('[Flow Hub]: ⚠️ Option 3 — npx fallback (slow)');
                 }
             } catch (e) {
+                nodeOpts += `--import "${loaderUrl}"`;
                 console.log('[Flow Hub]: ⚠️ Binary resolution failed, using npx fallback:', e);
             }
 
@@ -99,25 +113,33 @@ export const startIns = async (root: string, signal: AbortSignal): Promise<{ suc
                 cwd: root,
                 env: {
                     ...process.env,
-                    // KEY: Inject loader via NODE_OPTIONS
-                    // --import runs our proxy-loader.mjs before ANY user code
-                    // This works for both CJS and ESM projects
-                    NODE_OPTIONS: `--import "${loaderUrl}"`,
+                    // Determine if we need to pass loader via NODE_OPTIONS (only if using shim/npx)
+                    NODE_OPTIONS: nodeOpts.trim() || undefined,
                     // Tell proxy-loader where to find our plugin bundle
                     FLOW_PLUGIN_PATH: pluginUrl,
                     // Prevent VS Code electron from interfering
                     ELECTRON_RUN_AS_NODE: undefined,
                     ELECTRON_NO_ASAR: undefined,
                 },
-                shell: true,
+                shell: useShell,
                 windowsHide: true,
-                stdio: ['inherit', 'pipe', 'inherit']
+                stdio: ['ignore', 'pipe', 'pipe']
             });
+
+            if (child.stderr) {
+                child.stderr.on('data', (d) => {
+                    console.log('[Flow Hub] 🛑 Vite Error Dump: ' + d.toString());
+                });
+            }
 
             signal.addEventListener('abort', () => {
                 if (!child.killed) {
-                    child.kill();
-                    console.log("inspection aborted by user.");
+                    if (process.platform === 'win32' && child.pid) {
+                        spawn('taskkill', ['/pid', child.pid.toString(), '/f', '/t']);
+                    } else {
+                        child.kill();
+                    }
+                    console.log("[Flow Hub]: Inspection aborted by user.");
                     resolve({ success: 'abort', code: 0 });
                 }
             }, { once: true });
