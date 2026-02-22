@@ -110,8 +110,8 @@ function resolveEntryOwner(ctx: unknown, id: string): string | null {
 
         // Check both original and normalized forms against registerEntry
         const normalized = current.replace(/\\/g, '/');
-        if (registerEntry.has(normalized)) return normalized;
-        if (registerEntry.has(current)) return current.replace(/\\/g, '/');
+        if (registerEntry.has(normalized)) return current;
+        if (registerEntry.has(current)) return current;
 
         try {
             const info = ctx.getModuleInfo(current);
@@ -207,6 +207,8 @@ const backendVitePlugin = (): Plugin => {
             entryPath = inputs[0];
 
             assign.bundledTime++;
+
+            taskQueue = [];
         },
 
         // transform is called for every module — equivalent to esbuild's onLoad
@@ -269,7 +271,7 @@ const backendVitePlugin = (): Plugin => {
             // 1. Initialize all known entries first so they are ready to receive broadcast data (chunks/assets/pkg)
             for (const ep of registerEntry) {
                 const entryName = entryNameMap.get(ep) || toolbox.trimFileName(ep) || 'unknown';
-                assign.initialize(entryName);
+                assign.initialize(ep);
             }
 
             try {
@@ -297,6 +299,8 @@ const backendVitePlugin = (): Plugin => {
                     }
 
                     if (asset.type === 'asset') {
+
+                        console.log('we are asset')
 
                         let sizeInKB = 0;
 
@@ -340,13 +344,15 @@ const backendVitePlugin = (): Plugin => {
 
             for (let i of taskQueue) {
                 let entry = 'unknown';
+                let rawEntry = 'unknown';
                 if (registerEntry.has(i.id)) {
                     entry = i.id;
                 } else {
-                    entry = resolveEntryOwner(i.ctx, i.id) || toolbox.trimFileName(entryPath);
+                    rawEntry = resolveEntryOwner(i.ctx, i.id) || entryPath;
+                    entry = toolbox.trimFileName(rawEntry);
                 }
 
-                assign.initialize(entry);
+                assign.initialize(rawEntry);
                 assign.receiver('ast', entry, i.payloads);
 
                 if (!successList[entry]) successList[entry] = [];
@@ -373,3 +379,4 @@ export default {
     frontendPlugin,
     backendVitePlugin
 };
+

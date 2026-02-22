@@ -117,8 +117,8 @@ let form: Report = {
 
 export class formAssign {
 
-    public initialize(entry: string) {
-        const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
+    public async initialize(entry: string) {
+        const entryName = toolbox.trimFileName(entry);
         console.log('who initialized: ', entryName, entry);
         if (!forms[entryName]) {
             // Recommendation for cloning: 
@@ -127,11 +127,17 @@ export class formAssign {
             // - _.cloneDeep for libraries
             forms[entryName] = structuredClone(form);
         }
+
+        const i = forms[entryName].entrypoint.entrypoint;
+        i.includes(entry.replace(/\\/g, '/')) ? null : i.push(entry.replace(/\\/g, '/'));
+        forms[entryName].entrypoint.count = i.length;
     }
 
     public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content' | 'asset', entry: string, payloads: any) {
 
-        const entryName = (entry.replace(/\\/g, '/')).split('/').pop()!;
+        const entryName = toolbox.trimFileName(entry);
+
+        console.log('receiver entry: ', entryName)
 
         // If 'entryName' is empty string, broadcast the update to all actively known forms
         const targetForms = entryName ? [forms[entryName]] : Object.values(forms);
@@ -277,10 +283,15 @@ export class formAssign {
         console.log(entryName);
         console.log(forms);
         const entryData = forms[entryName];
+        if (!entryData) {
+            console.warn(`[Flow Inspector] ⚠️ No data found for entry: ${entryName}, skipping write.`);
+            return;
+        }
 
         // Sanitize entry name for safe filename
         const safeName = entryName.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_{2,}/g, '_');
-        const dumpPath = join(process.cwd(), '.flow', 'entries', `flow-report-${safeName}.json`);
+        const dumpPath = join(customRoot || process.cwd(), '.flow', 'entries', `flow-report-${safeName}.json`);
+        console.log('dumpPath: ', dumpPath);
         writeFileSync(dumpPath, JSON.stringify(entryData, null, 2));
         console.log(`[Flow Inspector]: Written entry report → ${dumpPath}`);
 
