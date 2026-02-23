@@ -41,11 +41,23 @@ const isPluginContext = (ctx: unknown): ctx is { getModuleInfo: Function } => {
     return !!ctx && typeof ctx === 'object' && 'getModuleInfo' in ctx && typeof (ctx as any).getModuleInfo === 'function';
 };
 
+// Debug utility: writes data to .flow/debug/<fileName> for human inspection
+const dumpDebugJSON = (flowRoot: string, fileName: string, data: any) => {
+    const { writeFileSync, mkdirSync, existsSync } = require('node:fs');
+    const { join } = require('node:path');
+    const debugDir = join(flowRoot, '.flow', 'debug');
+    if (!existsSync(debugDir)) mkdirSync(debugDir, { recursive: true });
+    const filePath = join(debugDir, fileName);
+    writeFileSync(filePath, JSON.stringify(data, null, 2));
+    console.log(`[::debug] Dumped debug file: ${filePath}`);
+};
+
 export default {
     msFormat: microSecFormatter,
     sizeConverter,
     fileKindDetector,
     trimFileName,
     calcMultiplier,
-    isPluginContext
+    isPluginContext,
+    dumpDebugJSON
 };

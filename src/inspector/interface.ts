@@ -263,3 +263,33 @@ export type ast_paylaods = {
         path: string,
     }
 }
+
+// Per-file digest extracted from TSC's --generateTrace output.
+// Combines timing from trace.json and type structure analysis from types.json.
+// This is the raw data carrier; computed fields (linePerSeconds, verdict, etc.)
+// are derived in assign.ts during Phase 3.
+export interface TraceDigest {
+    file: string;               // trimmed file name (e.g. "pretest.ts")
+
+    // ── Duration fields (from trace.json) ──
+    checkDuration: number;      // checkSourceFile duration (ms)
+    parseDuration: number;      // parseSourceFile duration (ms)
+    bindDuration: number;       // bindSourceFile duration (ms)
+    emitDuration: number;       // emitSourceFile duration (ms)
+    totalDuration: number;      // sum of all four phases (ms)
+
+    // ── Type instantiation count (from trace.json) ──
+    // Number of structuredTypeRelatedTo events where this file appears
+    traceInstantiations: number;
+
+    // ── Union info (from types.json) ──
+    // Extracted union type member counts found during type checking of this file
+    unions: TraceUnionEntry[];
+}
+
+// Individual union type detected during trace analysis
+export interface TraceUnionEntry {
+    root: string;               // type name or expression head
+    count: number;              // number of union members
+    linenum: number;            // approximate line number (0 if unknown)
+}

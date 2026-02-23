@@ -1,7 +1,8 @@
-import type { Report, bundle, Child } from "./interface.ts";
+import type { Report, bundle, Child, TraceDigest } from "./interface.ts";
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import toolbox from '../toolbox/converter.ts';
+import { buildFullTSCData } from '../toolbox/diagnostics.ts';
 import { parseTrace } from "./trace_parser.mts";
 
 // Using a fixed string for cross-process signal detection
@@ -137,7 +138,7 @@ export class formAssign {
 
         const entryName = toolbox.trimFileName(entry);
 
-        console.log('receiver entry: ', entryName)
+        console.log('receiver entry: ', entryName);
 
         // If 'entryName' is empty string, broadcast the update to all actively known forms
         const targetForms = entryName ? [forms[entryName]] : Object.values(forms);
@@ -160,31 +161,35 @@ export class formAssign {
                 case 'tsc':
 
                     console.log('here is tsc!');
-                    // payloads is expected to be an array of { file: string, duration: { duration: number, unit: string } }
+                    // payloads: TraceDigest[] — per-file digest with all trace data
                     if (!Array.isArray(payloads)) return;
 
-                    try {
-                        payloads.forEach(trace => {
-                            const traceFile = (trace.file || '').replace(/\\/g, '/');
-                            const traceFileName = toolbox.trimFileName(traceFile);
+                    console.log('[::debug] TraceDigest received, count:', payloads.length);
 
+                    try {
+                        payloads.forEach((trace: TraceDigest) => {
+                            const traceFileName = trace.file;
                             if (!traceFileName) return;
 
-                            // Deep Check: Iterate through ALL entry rooms to update diagnostics
                             const currentBundle = f.bundle;
-                            // Check main
+
+                            // Match and populate main entry
                             if (currentBundle.main?.fileName === traceFileName) {
-                                currentBundle.main.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
+                                console.log('[::debug] Matched main:', traceFileName);
+                                // Build complete TSCData from trace + AST diagnos
+                                currentBundle.main.diagnostics.tsc = buildFullTSCData(trace, currentBundle.main);
                             }
 
-                            // Check childs
+                            // Match and populate child files
                             const target = currentBundle.childs.find((c: any) => c.fileName === traceFileName);
                             if (target) {
-                                target.diagnostics.tsc.total.att = trace.duration.duration + trace.duration.unit;
+                                console.log('[::debug] Matched child:', traceFileName);
+                                // Build complete TSCData from trace + AST diagnos
+                                target.diagnostics.tsc = buildFullTSCData(trace, target);
                             }
                         });
                     } catch (error) {
-                        console.error('Error processing trace:', error);
+                        console.error('[Flow Trace]: Error applying diagnostics:', error);
                     }
 
                     break;
