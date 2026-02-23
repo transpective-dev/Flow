@@ -1,6 +1,6 @@
 // @ts-ignore - Vite types used for plugin interface
 import type { Plugin } from "vite";
-import { writeFile } from "node:fs";
+import { writeFile, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formAssign, diskRegisterEntries, diskReset, skippedActive } from "./assign.ts";
 
@@ -266,6 +266,8 @@ const backendVitePlugin = (): Plugin => {
         async generateBundle(options, bundle) {
             let totalSize = 0;
 
+            writeFileSync('./chunkTracker.json', JSON.stringify([options, bundle], null, 2));
+
             console.log('chunk tracking... ', chunkTracker);
 
             // 1. Initialize all known entries first so they are ready to receive broadcast data (chunks/assets/pkg)
@@ -277,6 +279,7 @@ const backendVitePlugin = (): Plugin => {
             try {
                 for (const [fileName, asset] of Object.entries(bundle)) {
 
+                    let send_c = null;
 
                     if (asset.type === 'chunk') {
                         console.log('chunk Tracker 0: ', asset.moduleIds[0]);
@@ -288,19 +291,20 @@ const backendVitePlugin = (): Plugin => {
                         const chunkDuration = chunkStartTime! - bundleStart;
 
                         const content = {
+                            type: asset.type,
                             name: fileName,
                             size: sizeInKB, // number
                             att: chunkDuration, // number
                             disposeSpeed: chunkDuration ? sizeInKB / (chunkDuration / 1000) : 0 // number
                         };
 
-                        assign.receiver('content', '', content);
+                        send_c = content;
 
                     }
 
                     if (asset.type === 'asset') {
 
-                        console.log('we are asset')
+                        console.log('we are asset');
 
                         let sizeInKB = 0;
 
@@ -311,13 +315,17 @@ const backendVitePlugin = (): Plugin => {
                         }
 
                         const content = {
+                            type: asset.type,
                             name: fileName,
                             size: sizeInKB
                         };
 
-                        assign.receiver('asset', '', content);
+                        send_c = content;
 
                     }
+
+
+                    assign.receiver('content', '', send_c!);
                 }
             } catch (error) {
                 console.error('[Backend Error]: Failed to process bundle', error);

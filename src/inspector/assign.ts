@@ -133,7 +133,7 @@ export class formAssign {
         forms[entryName].entrypoint.count = i.length;
     }
 
-    public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content' | 'asset', entry: string, payloads: any) {
+    public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content', entry: string, payloads: any) {
 
         const entryName = toolbox.trimFileName(entry);
 
@@ -204,49 +204,57 @@ export class formAssign {
                     }
                     break;
                 case 'content':
-                    // Plugin now sends raw numbers, we format them here for chunks if needed, 
-                    // BUT chunks definition in interface is strings. 
-                    // So we format it back to string for consistency with existing chunk interface
-                    f.bundles.chunks[payloads.name] = {
-                        ...payloads,
-                        size: payloads.size.toFixed(2) + 'KB',
-                        att: payloads.att.toFixed(2) + 'ms',
-                        disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
-                    };
-
-                    console.log('payloads: ', payloads);
-
-                    console.log('received chunks');
-                    break;
-
-                case 'asset':
-                    const asset = f.bundles.assets;
-
-                    // 1. Accumulate Values
-                    asset.filecount++;
-                    asset.filesize += payloads.size;
-
-                    // 2. Update Top 3 (Rolling Leaderboard)
-                    const updateTop3 = (category: 'size', key: string, value: number) => {
-                        const params = {
-                            size: 'KB'
+                    console.dir(`we are in content!:  ${payloads.type}`, { depth: null });
+                    if (payloads.type === 'chunk') {
+                        // Plugin now sends raw numbers, we format them here for chunks if needed, 
+                        // BUT chunks definition in interface is strings. 
+                        // So we format it back to string for consistency with existing chunk interface
+                        f.bundles.chunks[payloads.name] = {
+                            ...payloads,
+                            size: payloads.size.toFixed(2) + 'KB',
+                            att: payloads.att.toFixed(2) + 'ms',
+                            disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
                         };
 
-                        const target = asset.upperEchelon[category];
-                        const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
+                        console.log('payloads: ', payloads);
 
-                        arr.push({ key, value });
-                        arr.sort((a, b) => b.value - a.value); // Descending
-                        if (arr.length > 3) arr.pop(); // Keep top 3
+                        console.log('received chunks');
+                    } else if (payloads.type === 'asset') {
+                        console.log('we are in asset, payload: ', payloads);
+                        const asset = f.bundles.assets;
 
-                        // Reconstruct object
-                        const newObj: any = {};
-                        arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
-                        asset.upperEchelon[category] = newObj;
-                    };
+                        // 1. Accumulate Values
+                        if (typeof asset.filecount === 'undefined') asset.filecount = 0;
+                        if (typeof asset.filesize === 'undefined') asset.filesize = 0;
 
-                    updateTop3('size', payloads.name, payloads.size);
+                        asset.filecount++;
+                        asset.filesize += payloads.size;
 
+                        // 2. Update Top 3 (Rolling Leaderboard)
+                        const updateTop3 = (category: 'size', key: string, value: number) => {
+                            const params = {
+                                size: 'KB'
+                            };
+
+                            if (!asset.upperEchelon) asset.upperEchelon = { size: {} };
+                            if (!asset.upperEchelon[category]) asset.upperEchelon[category] = {};
+
+                            const target = asset.upperEchelon[category];
+                            const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
+
+                            arr.push({ key, value });
+                            arr.sort((a, b) => b.value - a.value); // Descending
+                            if (arr.length > 3) arr.pop(); // Keep top 3
+
+                            // Reconstruct object
+                            const newObj: any = {};
+                            arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
+                            asset.upperEchelon[category] = newObj;
+                        };
+
+                        updateTop3('size', payloads.name, payloads.size);
+                        console.log('Finished updating asset for form: ', entryName);
+                    }
                     break;
             }
         });
