@@ -160,9 +160,6 @@ const backendVitePlugin = (): Plugin => {
             if (isActive) {
                 console.log('[Flow] ✅ Backend Plugin Activated');
                 skippedActive(config, true);
-
-                // Monkey-patch all other plugins' transform hooks to capture SourceMap data
-                patchPluginTransforms(config.plugins || [], `${name}-backend`);
             } else {
                 console.log('[Flow] ⏭️ Backend Plugin Skipped (Renderer Build Detected)');
                 // DUMP ENTIRE CONFIG TO FIGURE OUT THE VITE-PLUGIN-ELECTRON MAGIC
@@ -178,6 +175,10 @@ const backendVitePlugin = (): Plugin => {
             if (!isActive) return;
 
             console.log("[Backend Inspection]: Start (Vite)");
+
+            // Monkey-patch all other plugins' transform & renderChunk hooks to capture SourceMap data
+            // Done here in buildStart (instead of configResolved) to catch dynamically injected plugins
+            patchPluginTransforms(config.plugins || [], `${name}-backend`);
             console.log('[::debug] buildStart options.input raw:', JSON.stringify(options.input));
 
             start = performance.now();
