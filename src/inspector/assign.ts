@@ -134,7 +134,7 @@ export class formAssign {
         forms[entryName].entrypoint.count = i.length;
     }
 
-    public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content', entry: string, payloads: any) {
+    public receiver(from: 'ast' | 'tsc' | 'other' | 'pkg' | 'content' | 'sourcemap', entry: string, payloads: any) {
 
         const entryName = toolbox.trimFileName(entry);
 
@@ -151,10 +151,24 @@ export class formAssign {
 
                     console.log('we are in receiver!');
 
-                    if (entryName === payloads.fileName) {
-                        f.bundle.main = payloads;
+                    const childPayload: Child = {
+                        fileName: payloads.fileName || undefined,
+                        filePath: payloads.filePath || undefined,
+                        kind: payloads.kind || undefined,
+                        linenum: payloads.lines || undefined, // Using lines for linenum as base
+                        lines: payloads.lines || undefined,
+                        fileSize: payloads.fileSize || undefined,
+                        spend: { act: 0, wct: 0, wait: 0 },
+                        sourceMap: { fileSize: '0 B', serializeTime: '0ms', pluginName: 'unknown', mappingsLength: 0 },
+                        imports: payloads.imports || [],
+                        diagnostics: { tsc: {} as any },
+                        diagnos: payloads.diagnos || { inst: [], obj: [] }
+                    } as Child & { diagnos: any };
+
+                    if (entryName === childPayload.fileName) {
+                        f.bundle.main = childPayload;
                     } else {
-                        f.bundle.childs.push(payloads);
+                        f.bundle.childs.push(childPayload);
                     }
 
                     break;
@@ -192,6 +206,45 @@ export class formAssign {
                         console.error('[Flow Trace]: Error applying diagnostics:', error);
                     }
 
+                    break;
+                case 'sourcemap':
+                    console.log('here is sourcemap!');
+                    if (!Array.isArray(payloads)) return;
+                    console.log('[::debug] SourceMapCapture received, count:', payloads.length);
+
+                    try {
+                        payloads.forEach((capture) => {
+                            const smFileName = capture.file;
+                            if (!smFileName) return;
+
+                            const currentBundle = f.bundle;
+
+                            // Match and populate main entry
+                            if (currentBundle.main?.fileName === smFileName) {
+                                console.log('[::debug] Matched main sourcemap:', smFileName);
+                                currentBundle.main.sourceMap = {
+                                    fileSize: capture.fileSize,
+                                    serializeTime: capture.serializeTime,
+                                    pluginName: capture.pluginName,
+                                    mappingsLength: capture.mappingsLength
+                                };
+                            }
+
+                            // Match and populate child files
+                            const target = currentBundle.childs.find((c: any) => c.fileName === smFileName);
+                            if (target) {
+                                console.log('[::debug] Matched child sourcemap:', smFileName);
+                                target.sourceMap = {
+                                    fileSize: capture.fileSize,
+                                    serializeTime: capture.serializeTime,
+                                    pluginName: capture.pluginName,
+                                    mappingsLength: capture.mappingsLength
+                                };
+                            }
+                        });
+                    } catch (error) {
+                        console.error('[Flow SourceMap]: Error applying sourcemap captures:', error);
+                    }
                     break;
                 case 'pkg':
                     f.bundles.pkg.name = payloads.name;

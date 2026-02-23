@@ -10,6 +10,7 @@ import { analyzeCode } from "./analyzer.ts";
 import { ast_paylaods, bundlePkg } from "./interface.ts";
 import toolbox from "../toolbox/converter.ts";
 import { isBackendBuild, isRendererBuild } from "../toolbox/backgroundChecker.ts";
+import { patchPluginTransforms, flushSourceMapCaptures } from "./sourceMapPatch.ts";
 
 const name = "flow-inspector";
 
@@ -159,6 +160,9 @@ const backendVitePlugin = (): Plugin => {
             if (isActive) {
                 console.log('[Flow] ✅ Backend Plugin Activated');
                 skippedActive(config, true);
+
+                // Monkey-patch all other plugins' transform hooks to capture SourceMap data
+                patchPluginTransforms(config.plugins || [], `${name}-backend`);
             } else {
                 console.log('[Flow] ⏭️ Backend Plugin Skipped (Renderer Build Detected)');
                 // DUMP ENTIRE CONFIG TO FIGURE OUT THE VITE-PLUGIN-ELECTRON MAGIC
@@ -365,6 +369,13 @@ const backendVitePlugin = (): Plugin => {
 
                 if (!successList[entry]) successList[entry] = [];
                 successList[entry].push(i.payloads);
+            }
+
+            // Flush sourcemap captures and send to assign for per-file matching
+            const smCaptures = flushSourceMapCaptures();
+            if (smCaptures.length > 0) {
+                assign.receiver('sourcemap', '', smCaptures);
+                console.log('[Flow generateBundle]: SourceMap captures dispatched:', smCaptures.length);
             }
 
             console.log('[Flow generateBundle]: writing per-entry reports for entries:', Array.from(registerEntry));

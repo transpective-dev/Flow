@@ -49,6 +49,8 @@ export interface TimeSpend {
 export interface SourceMapInfo {
     fileSize: string;
     serializeTime: string;
+    pluginName: string;        // which plugin produced this sourcemap
+    mappingsLength: number;    // length of the mappings string (transformation complexity)
 }
 
 export interface ImportItem {
@@ -146,7 +148,6 @@ export interface Child {
     filePath: string;
     kind: FileKind;
     linenum: number;
-    importStatus: string;
     lines: number;
     fileSize: string;
     spend: TimeSpend;
