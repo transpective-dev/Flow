@@ -155,14 +155,12 @@ export class formAssign {
                         fileName: payloads.fileName || undefined,
                         filePath: payloads.filePath || undefined,
                         kind: payloads.kind || undefined,
-                        linenum: payloads.lines || undefined, // Using lines for linenum as base
                         lines: payloads.lines || undefined,
                         fileSize: payloads.fileSize || undefined,
                         spend: { act: 0, wct: 0, wait: 0 },
                         sourceMap: { fileSize: '0 B', serializeTime: '0ms', pluginName: 'unknown', mappingsLength: 0 },
                         imports: payloads.imports || [],
                         diagnostics: { tsc: {} as any },
-                        diagnos: payloads.diagnos || { inst: [], obj: [] }
                     } as Child & { diagnos: any };
 
                     if (entryName === childPayload.fileName) {
