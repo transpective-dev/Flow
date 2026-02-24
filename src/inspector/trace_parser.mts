@@ -63,6 +63,7 @@ function ensureDigest(map: Map<string, TraceDigest>, file: string): TraceDigest 
             emitDuration: 0,
             totalDuration: 0,
             traceInstantiations: 0,
+            instantiateTypeCount: 0,
             unions: []
         };
         map.set(trimmed, digest);
@@ -94,6 +95,11 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
 
         const digestMap = new Map<string, TraceDigest>();
 
+        // File context stack: tracks which file is currently being checked.
+        // Pushed on checkSourceFile 'B', popped on checkSourceFile 'E'.
+        // Used to attribute events like structuredTypeRelatedTo that lack their own path.
+        const fileStack: string[] = [];
+
         // B/E stacks per event name for duration calculation
         const stacks: Record<string, Trace[]> = {};
         for (const name of DURATION_EVENTS) stacks[name] = [];
@@ -108,6 +114,12 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
                     // Begin event: push onto stack
                     stacks[event.name].push(event);
 
+                    // Maintain file context stack for checkSourceFile
+                    if (event.name === 'checkSourceFile') {
+                        const fp = event.args?.path || event.args?.fileName || '';
+                        if (fp) fileStack.push(fp);
+                    }
+
                 } else if (event.ph === 'E') {
                     // End event: pop from stack, calculate duration
                     const startEvent = stacks[event.name].pop();
@@ -116,6 +128,11 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
                         const durationMs = (event.ts - startEvent.ts) / 1000;
                         const digest = ensureDigest(digestMap, filePath);
                         digest[fieldKey] += parseFloat(durationMs.toFixed(2));
+                    }
+
+                    // Pop file context stack for checkSourceFile
+                    if (event.name === 'checkSourceFile' && fileStack.length > 0) {
+                        fileStack.pop();
                     }
 
                 } else if (event.ph === 'X') {
@@ -130,12 +147,27 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
             }
 
             // ── Type instantiation events ──
-            // structuredTypeRelatedTo indicates a type comparison operation
+            // structuredTypeRelatedTo indicates a type comparison operation.
+            // These events usually lack path/fileName in args — use fileStack for attribution.
             if (event.name === 'structuredTypeRelatedTo') {
-                const filePath = event.args?.path || event.args?.fileName || '';
+                const filePath = event.args?.path || event.args?.fileName
+                    || (fileStack.length > 0 ? fileStack[fileStack.length - 1] : '');
                 if (filePath) {
                     const digest = ensureDigest(digestMap, filePath);
                     digest.traceInstantiations++;
+                }
+                continue;
+            }
+
+            // instantiateType indicates the compiler is instantiating a generic type.
+            // Same fileStack fallback strategy as structuredTypeRelatedTo.
+            if (event.name === 'instantiateType') {
+                const filePath = event.args?.path || event.args?.fileName
+                    || (fileStack.length > 0 ? fileStack[fileStack.length - 1] : '');
+                if (filePath) {
+                    const digest = ensureDigest(digestMap, filePath);
+                    digest.traceInstantiations++;
+                    digest.instantiateTypeCount++;
                 }
                 continue;
             }
@@ -160,16 +192,59 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
             console.log(`[Flow Trace]: Processing ${types.length} type entries from types.json...`);
 
             let unionCount = 0;
+
+            // Build a fast lookup map for recursive searching
+            const typeMap = new Map<number, TypeEntry>();
+            for (const t of types) {
+                typeMap.set(t.id, t);
+            }
+
+            // Recursive helper to hunt down the origin file of a dynamic union
+            function findDeclarationPath(targetId: number, visited = new Set<number>()): string | undefined {
+                if (visited.has(targetId)) return undefined;
+                visited.add(targetId);
+
+                const t = typeMap.get(targetId);
+                if (!t) return undefined;
+
+                if (t.firstDeclaration?.path) {
+                    return t.firstDeclaration.path;
+                }
+
+                // If no direct path, hunt through its members or recursion target
+                if (t.recursionId) {
+                    const rPath = findDeclarationPath(t.recursionId, visited);
+                    if (rPath) return rPath;
+                }
+
+                if (t.unionTypes && t.unionTypes.length > 0) {
+                    for (const uId of t.unionTypes) {
+                        const uPath = findDeclarationPath(uId, visited);
+                        if (uPath) return uPath;
+                    }
+                }
+
+                // For alias or intersections
+                if (t.aliasTypeArguments) {
+                    for (const aId of t.aliasTypeArguments) {
+                        const aPath = findDeclarationPath(aId, visited);
+                        if (aPath) return aPath;
+                    }
+                }
+
+                return undefined;
+            }
+
             for (const t of types) {
                 // Only interested in union types
-                if (!t.unionTypes || t.unionTypes.length === 0) continue;
+                if (!t.flags || !t.flags.includes("Union")) continue;
 
                 unionCount++;
-                const memberCount = t.unionTypes.length;
+                const memberCount = t.unionTypes ? t.unionTypes.length : 0;
 
-                // Try to find associated file from firstDeclaration
-                const declPath = t.firstDeclaration?.path || '';
-                if (!declPath) continue; // skip unions we can't tie to a file
+                // For dynamic unions, firstDeclaration often falls off. We must hunt it down.
+                const declPath = findDeclarationPath(t.id);
+                if (!declPath) continue;
 
                 const digest = ensureDigest(digestMap, declPath);
 

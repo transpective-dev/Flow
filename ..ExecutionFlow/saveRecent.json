@@ -7,6 +7,24 @@
                 "new": "Async readFile with JSON.parse and stack-based B/E/X phase handling.",
                 "reason": "Fix parsing failure due to TSC output format mismatch and missing event phases.",
                 "implement": "Removed stream-chain, added FS-based loading, B/E event pairing, and output formatting."
+            },
+            {
+                "linecount": "141-182",
+                "original": "Only checking unionTypes length and direct firstDeclaration",
+                "new": "Recursive function findDeclarationPath parsing recursionId and unionTypes array recursively",
+                "reason": "Dynamic unions from TS 5.x lose their firstDeclaration. It is required to crawl through its tree to find the file origin.",
+                "implement": "Recovered massive numbers of previously lost Union types by tracing members back to file declarations."
+            }
+        ]
+    },
+    {
+        "round2": [
+            {
+                "linecount": "AST file: var replace",
+                "original": "let currentScope = null",
+                "new": "const scopeStack = [] ... stack logic",
+                "reason": "AST is a nested tree. The single currentScope pointer gets destructively erased on child closure.",
+                "implement": "Replaced pointer with a scope stack ensuring parents stay alive when children exit."
             }
         ]
     }

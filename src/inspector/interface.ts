@@ -156,6 +156,10 @@ export interface Child {
     diagnostics: {
         tsc: TSCData;
     };
+    diagnos?: {
+        inst: AST_UE,
+        obj: AST_UE
+    };
 }
 
 export interface Analysis {
@@ -280,12 +284,18 @@ export interface TraceDigest {
     totalDuration: number;      // sum of all four phases (ms)
 
     // ── Type instantiation count (from trace.json) ──
-    // Number of structuredTypeRelatedTo events where this file appears
+    // Number of structuredTypeRelatedTo + instantiateType events where this file appears
     traceInstantiations: number;
+    // Number of instantiateType events specifically (subset of traceInstantiations)
+    instantiateTypeCount: number;
 
     // ── Union info (from types.json) ──
     // Extracted union type member counts found during type checking of this file
     unions: TraceUnionEntry[];
+    diagnos?: {
+        inst: AST_UE,
+        obj: AST_UE
+    }
 }
 
 // Individual union type detected during trace analysis

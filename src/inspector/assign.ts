@@ -2,7 +2,7 @@ import type { Report, bundle, Child, TraceDigest } from "./interface.ts";
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import toolbox from '../toolbox/converter.ts';
-import { buildFullTSCData } from '../toolbox/diagnostics.ts';
+import { buildFullTSCData, buildDefaultTSCData } from '../toolbox/diagnostics.ts';
 import { parseTrace } from "./trace_parser.mts";
 
 // Using a fixed string for cross-process signal detection
@@ -73,6 +73,10 @@ export function diskReset(root?: string) {
 }
 
 let forms: Record<string, Report> = {};
+
+// Backup store for AST diagnos data — keyed by fileName.
+// This ensures diagnos is NEVER lost regardless of tsc receiver timing.
+const diagnosBackup = new Map<string, { inst: any[], obj: any[] }>();
 
 // report temp
 let form: Report = {
@@ -160,8 +164,18 @@ export class formAssign {
                         spend: { act: 0, wct: 0, wait: 0 },
                         sourceMap: { fileSize: '0 B', serializeTime: '0ms', pluginName: 'unknown', mappingsLength: 0 },
                         imports: payloads.imports || [],
-                        diagnostics: { tsc: {} as any },
+                        diagnostics: { tsc: buildDefaultTSCData() },
+                        diagnos: payloads.diagnos
                     } as Child & { diagnos: any };
+
+                    // Backup diagnos to failsafe store (keyed by fileName)
+                    if (payloads.diagnos && childPayload.fileName) {
+                        diagnosBackup.set(childPayload.fileName, {
+                            inst: [...(payloads.diagnos.inst || [])],
+                            obj: [...(payloads.diagnos.obj || [])]
+                        });
+                        console.log(`[Flow Backup]: Saved diagnos for ${childPayload.fileName} (inst: ${payloads.diagnos.inst?.length || 0}, obj: ${payloads.diagnos.obj?.length || 0})`);
+                    }
 
                     if (entryName === childPayload.fileName) {
                         f.bundle.main = childPayload;
@@ -188,16 +202,16 @@ export class formAssign {
                             // Match and populate main entry
                             if (currentBundle.main?.fileName === traceFileName) {
                                 console.log('[::debug] Matched main:', traceFileName);
-                                // Build complete TSCData from trace + AST diagnos
                                 currentBundle.main.diagnostics.tsc = buildFullTSCData(trace, currentBundle.main);
+                                // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
 
                             // Match and populate child files
                             const target = currentBundle.childs.find((c: any) => c.fileName === traceFileName);
                             if (target) {
                                 console.log('[::debug] Matched child:', traceFileName);
-                                // Build complete TSCData from trace + AST diagnos
                                 target.diagnostics.tsc = buildFullTSCData(trace, target);
+                                // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
                         });
                     } catch (error) {
@@ -320,6 +334,7 @@ export class formAssign {
 
     public reset() {
         forms = {}; // Clear all isolated forms
+        diagnosBackup.clear();
         this.bundledTime = 0;
     }
 
@@ -341,6 +356,54 @@ export class formAssign {
             }
         } catch (e) {
             console.log('[Flow Trace]: trace generate failed by: ', e);
+        }
+
+        // ── Final Unconditional Sweep ──
+        // Ensures EVERY child has populated upperEchelon in diagnostics.tsc.
+        // Uses diagnosBackup (set during AST receiver) as the authoritative source.
+        // This fires regardless of whether tsc receiver matched the file or not.
+        const sweepData = forms[entryName];
+        if (sweepData) {
+            const allChildren = [sweepData.bundle.main, ...sweepData.bundle.childs].filter(Boolean);
+            let rebuilt = 0;
+            for (const child of allChildren) {
+                const ue = child.diagnostics?.tsc?.instDiagnostics?.upperEchelon;
+                const ueObj = child.diagnostics?.tsc?.objectDiagnostics?.upperEchelon;
+                const hasEmptyUE = (!ue || ue.length === 0) && (!ueObj || ueObj.length === 0);
+
+                // Restore diagnos from backup if the child lost it
+                if (hasEmptyUE && child.fileName && diagnosBackup.has(child.fileName)) {
+                    const backup = diagnosBackup.get(child.fileName)!;
+                    // Inject backup into child so buildFullTSCData can read it
+                    (child as any).diagnos = backup;
+                }
+
+                // Rebuild TSCData if UE is still empty and we have diagnos data
+                if (hasEmptyUE && (child as any)?.diagnos) {
+                    // Preserve any existing trace durations already set by tsc receiver
+                    const existing = child.diagnostics?.tsc;
+                    const patchTrace = {
+                        file: child.fileName || '',
+                        checkDuration: existing?.total?.att ? parseFloat(existing.total.att) : 0,
+                        parseDuration: 0,
+                        bindDuration: 0,
+                        emitDuration: 0,
+                        totalDuration: existing?.total?.wcl ? parseFloat(existing.total.wcl) : 0,
+                        traceInstantiations: existing?.resolution?.Events?.inst || 0,
+                        instantiateTypeCount: 0,
+                        unions: existing?.resolution?.union?.aboveAvg?.list?.map((u: any) => ({
+                            root: u.root, count: u.count, linenum: u.linenum || 0
+                        })) || []
+                    };
+                    child.diagnostics.tsc = buildFullTSCData(patchTrace, child);
+                    rebuilt++;
+                    console.log(`[Flow Sweep]: Rebuilt TSCData for ${child.fileName}`);
+                }
+
+                // Cleanup: remove diagnos from final output
+                (child as any).diagnos = undefined;
+            }
+            console.log(`[Flow Sweep]: ${rebuilt}/${allChildren.length} children rebuilt, ${diagnosBackup.size} backups available`);
         }
 
         // Set entrypoint metadata from the specific isolated form
