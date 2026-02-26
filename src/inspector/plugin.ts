@@ -6,7 +6,7 @@ import { formAssign, diskRegisterEntries, diskReset, skippedActive } from "./ass
 
 export const assign = new formAssign;
 
-import { analyzeCode } from "./analyzer.ts";
+import { analyzeCode } from "./ast/analyzer.ts";
 import { ast_paylaods, bundlePkg } from "./interface.ts";
 import toolbox from "../toolbox/converter.ts";
 import { isBackendBuild, isRendererBuild } from "../toolbox/backgroundChecker.ts";
@@ -148,6 +148,9 @@ const backendVitePlugin = (): Plugin => {
 
     return {
         name: `${name}-backend`,
+        
+        // keep file status as original but compiled
+        enforce: 'pre',
 
         configResolved(resolvedConfig) {
 

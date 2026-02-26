@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import toolbox from '../toolbox/converter.ts';
 import { buildFullTSCData, buildDefaultTSCData } from '../toolbox/diagnostics.ts';
-import { parseTrace } from "./trace_parser.mts";
+import { parseTrace } from "./trace/trace_parser.mts";
 
 // Using a fixed string for cross-process signal detection
 export const successMsg = "[Flow Inspector]: Report generated successfully.";

@@ -5,7 +5,7 @@ import { pathToFileURL } from "url";
 import { successMsg } from "./assign.ts";
 import { reseter } from "./plugin.ts";
 import { ChildProcess } from "node:child_process";
-import { child } from "./analyzer.ts";
+import { child } from "./ast/analyzer.ts";
 
 export const resolvedDirname = __dirname.replace(/\\/g, '/');
 

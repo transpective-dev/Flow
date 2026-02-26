@@ -1,8 +1,8 @@
 import { Worker } from "worker_threads";
-import { Child } from "./interface.ts";
-import { ast_paylaods } from "./interface.ts";
+import { Child } from "../interface.ts";
+import { ast_paylaods } from "../interface.ts";
 import { join } from "path";
-import { getDirname } from "../utils/dirname.ts";
+import { getDirname } from "../../utils/dirname.ts";
 
 const __dirname = getDirname(import.meta.url);
 
@@ -76,7 +76,7 @@ function dispatch() {
     idleWorker.postMessage({ code: task.code, payloads: (task as any).payloads });
 }
 
-import { AST } from "./interface.ts";
+import { AST } from "../interface.ts";
 
 export function analyzeCode(code: string, payloads: ast_paylaods): Promise<AST> {
 

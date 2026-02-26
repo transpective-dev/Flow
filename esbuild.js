@@ -104,7 +104,7 @@ async function main() {
 
   // ── Worker Thread Logic (ESM) ──
   const astWorker = await esbuild.context({
-    entryPoints: ["src/inspector/ast_generate.ts"],
+    entryPoints: ["src/inspector/ast/ast_generate.ts"],
     bundle: true,
     format: "esm",
     minify: production,

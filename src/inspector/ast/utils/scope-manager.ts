@@ -1,0 +1,92 @@
+/**
+ * Scope Manager - Tracks nested AST scopes
+ * Ensures every node has a parent scope for attribution
+ */
+
+export interface ScopeRecord {
+    id: string;
+    type: string;
+    line: number;
+    head: string;
+    conditions: Record<string, number>;
+    types: {
+        summary: Record<string, number>;
+        details: Array<{
+            kind: string;
+            context: string;
+            line: number;
+            severity: string;
+            name: string;
+        }>;
+    };
+}
+
+export class ScopeManager {
+    private stack: ScopeRecord[] = [];
+    private globalScope: ScopeRecord;
+
+    constructor() {
+        this.globalScope = this.createGlobalScope();
+    }
+
+    private createGlobalScope(): ScopeRecord {
+        return {
+            id: 'global',
+            type: 'Program',
+            line: 0,
+            head: 'Program',
+            conditions: {},
+            types: { summary: {}, details: [] }
+        };
+    }
+
+    /**
+     * Push a new scope onto the stack
+     */
+    push(scope: ScopeRecord): void {
+        this.stack.push(scope);
+    }
+
+    /**
+     * Pop the current scope from the stack
+     */
+    pop(): void {
+        this.stack.pop();
+    }
+
+    /**
+     * Get the current active scope
+     */
+    getCurrent(): ScopeRecord | null {
+        return this.stack.length > 0 ? this.stack[this.stack.length - 1] : null;
+    }
+
+    /**
+     * Get current scope or fallback to global
+     */
+    getSafeCurrent(): ScopeRecord {
+        return this.getCurrent() || this.globalScope;
+    }
+
+    /**
+     * Reset manager for new file analysis
+     */
+    reset(): void {
+        this.stack = [];
+        this.globalScope = this.createGlobalScope();
+    }
+
+    /**
+     * Get global scope (for unattributed nodes)
+     */
+    getGlobalScope(): ScopeRecord {
+        return this.globalScope;
+    }
+
+    /**
+     * Get all scopes for final output
+     */
+    getAllScopes(): ScopeRecord[] {
+        return [...this.stack, this.globalScope];
+    }
+}

@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { generator } from "./trace_generator.ts";
-import toolbox from "../toolbox/converter.ts";
-import type { TraceDigest, TraceUnionEntry } from "./interface.ts";
+import toolbox from "../../toolbox/converter.ts";
+import type { TraceDigest, TraceUnionEntry } from "../interface.ts";
 
 // Raw trace event shape from TSC's --generateTrace output
 interface Trace {
