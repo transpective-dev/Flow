@@ -87,8 +87,10 @@ export interface UpperEchelonItem {
     head: string;
     beginAt: number;
     endAt: number;
-    estDepth: number;
-    depth?: number; // objectDiagnostics uses actual depth
+    depth?: {
+        depth: number;
+        breakdown: Array<{ type: string; count: number }>;
+    };
     spend: string;
     condition: {
         count: number;
@@ -115,10 +117,13 @@ export interface UpperEchelonItem {
             }>;
         }>;
     };
-    howManyAnys?: number; // count of 'any' in the check
-    estFields?: number; // for instDiagnostics
-    instFreq?: number; // for instDiagnostics
-    entropyLevel?: number; // for objectDiagnostics
+    estFields?: number;
+    instFreq?: number;
+    entropyLevel?: {
+        rawPoint: number; // total entropy score
+        reach: string[];  // which thresholds were hit, e.g. ["3-G", "2-N"]
+        verdict: 'H' | 'P' | 'C'; // H=healthy P=potential C=critical
+    };
 }
 
 export interface TSCData {

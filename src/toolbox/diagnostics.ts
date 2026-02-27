@@ -23,7 +23,7 @@ export function buildDefaultTSCData(): TSCData {
         instDiagnostics: { upperEchelon: [] },
         objectDiagnostics: { upperEchelon: [] },
         summary: { totalSpend: { inst: '0.00ms', obj: '0.00ms', other: '0.00ms' } },
-        verdict: { isHealth: true, checkSpeed: 'fast', slowCause: 'none' }
+        verdict: { isHealth: true, checkSpeed: 'F', slowCause: 'H' }
     };
 }
 
@@ -55,17 +55,46 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
             }
         }
 
-        const anyDetail = details.find((d: any) => d.kind === 'any');
-        const howManyAnys = anyDetail ? anyDetail.count : 0;
-
         const estDepth = Math.max(0, (scope.end || 0) - (scope.begin || 0));
 
-        return {
+        const ef = scope.estFields || 0;
+        const dObj = scope.depth || { depth: 0, breakdown: [] };
+        const nd = dObj.depth || 0;
+        const gtd = dObj.breakdown?.find((x: any) =>
+            x.type === 'TSTypeReference' || x.type === 'TSTypeParameterInstantiation'
+        )?.count || 0;
+
+        // Base rank (1-4) per dimension
+        const efRank = ef > 200 ? 4 : ef > 100 ? 3 : ef > 50 ? 2 : 1;
+        const ndRank = nd > 30 ? 4 : nd > 20 ? 3 : nd > 10 ? 2 : 1;
+        const gtdRank = gtd > 8 ? 4 : gtd > 5 ? 3 : gtd > 3 ? 2 : 1;
+        const rank = Math.max(efRank, ndRank, gtdRank);
+
+        // Collect reach tags
+        const reach: string[] = [];
+        if (efRank >= 2) reach.push(`${efRank}-F`);
+        if (ndRank >= 2) reach.push(`${ndRank}-N`);
+        if (gtdRank >= 2) reach.push(`${gtdRank}-G`);
+
+        // Penalty score
+        let rawPoint = rank;
+        if (gtd > 8) rawPoint += 30;
+        else if (gtd > 5) rawPoint += 10;
+        if (nd > 30) rawPoint += 5;
+        else if (nd > 20) rawPoint += 5;
+
+        // Per-node verdict
+        const entropyVerdict: 'H' | 'P' | 'C' =
+            rawPoint >= 20 ? 'C' :
+                rawPoint >= 10 ? 'P' :
+                    rawPoint >= 5 ? 'P' : 'H';
+
+        // Hidden property for global verdict tracking
+        const computedItem = {
             head: scope.head || 'anonymous',
             beginAt: scope.begin || 0,
             endAt: scope.end || 0,
-            estDepth,
-            spend: '', // filled when trace durations are known
+            spend: '',
             condition: {
                 count: condTotal,
                 mostUses: mostUsedCond,
@@ -81,10 +110,21 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
                 count: typeCount,
                 mostUses,
                 usedList,
-                details
+                details: details.map((d: any) => ({
+                    kind: d.kind,
+                    line: d.line,
+                    count: d.count,
+                    details: d.details.map((x: any) => ({ ctx: x.ctx, count: x.count }))
+                }))
             },
-            howManyAnys
+            estFields: ef,
+            depth: dObj,
+            entropyLevel: { rawPoint, reach, verdict: entropyVerdict }
         };
+
+        // Pass rank implicitly for verdict
+        Object.defineProperty(computedItem, '_rank', { value: rank, enumerable: false });
+        return computedItem;
     });
 }
 
@@ -152,30 +192,43 @@ export function computeSummary(
     };
 }
 
-// ── Verdict Builder ─────────────────────────────────────────────────────────
-// Rule-based health assessment. Thresholds are conservative — tune as data matures.
-const LPS_THRESHOLD = 500;   // lines/s below this = slow
-const INST_THRESHOLD = 50;    // > 50 inst events = heavy type usage
-const ANY_THRESHOLD = 5;     // > 5 'any' usages = type-safety concern
-
 export function computeVerdict(
     linePerSeconds: number,
-    instCount: number,
-    totalAnys: number
+    instUE: any[],
+    objUE: any[]
 ): { isHealth: boolean; checkSpeed: string; slowCause: string } {
 
-    const slowLps = linePerSeconds > 0 && linePerSeconds < LPS_THRESHOLD;
-    const heavyInst = instCount > INST_THRESHOLD;
-    const manyAnys = totalAnys > ANY_THRESHOLD;
+    const slowLps = linePerSeconds > 0 && linePerSeconds < 500;
 
-    let slowCause = 'none';
-    if (heavyInst) slowCause = 'Excessive type instantiations';
-    else if (manyAnys) slowCause = 'Excessive use of any';
-    else if (slowLps) slowCause = 'Low lines-per-second throughput';
+    let totalScore = 0;
+    let rank2Count = 0;
+    let rank3PlusCount = 0;
+
+    const allUE = [...instUE, ...objUE];
+    for (const ue of allUE) {
+        totalScore += (ue.entropyLevel?.rawPoint || 0);
+        const rank = (ue as any)._rank || 1;
+        if (rank === 2) rank2Count++;
+        if (rank >= 3) rank3PlusCount++;
+    }
+
+    let isHealth = true;
+    let slowCause = 'H';
+
+    if (totalScore >= 20 && rank3PlusCount >= 2) {
+        isHealth = false;
+        slowCause = 'C';
+    } else if (totalScore >= 10 && (rank2Count > 0 || rank3PlusCount > 0)) {
+        isHealth = false;
+        slowCause = 'P';
+    } else if (slowLps) {
+        isHealth = false;
+        slowCause = 'L';
+    }
 
     return {
-        isHealth: !slowLps && !heavyInst && !manyAnys,
-        checkSpeed: slowLps ? 'slow' : 'fast',
+        isHealth,
+        checkSpeed: slowLps ? 'S' : 'F',
         slowCause
     };
 }
@@ -218,8 +271,7 @@ export function buildFullTSCData(trace: TraceDigest, child: any): TSCData {
     const summary = computeSummary(att, Events.inst, Events.obj);
 
     // ── verdict ──
-    const totalAnys = instUE.reduce((s: number, item: any) => s + (item.howManyAnys || 0), 0);
-    const verdict = computeVerdict(linePerSeconds, Events.inst, totalAnys);
+    const verdict = computeVerdict(linePerSeconds, instUE, objUE);
 
     return {
         total: {

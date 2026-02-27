@@ -21,6 +21,12 @@ export interface ScopeRecord {
             }>;
         }>;
     };
+    estFields?: number;
+    depth?: {
+        depth: number;
+        breakdown: Array<{ type: string; count: number }>;
+    };
+    entropyLevel?: number;
 }
 
 export class ScopeManager {
@@ -38,7 +44,10 @@ export class ScopeManager {
             line: 0,
             head: 'Program',
             conditions: {},
-            types: { count: 0, details: [] }
+            types: { count: 0, details: [] },
+            depth: { depth: 0, breakdown: [] },
+            estFields: 0,
+            entropyLevel: 0
         };
     }
 
