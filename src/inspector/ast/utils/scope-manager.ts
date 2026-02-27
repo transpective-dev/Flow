@@ -10,13 +10,15 @@ export interface ScopeRecord {
     head: string;
     conditions: Record<string, number>;
     types: {
-        summary: Record<string, number>;
+        count: number;
         details: Array<{
             kind: string;
-            context: string;
-            line: number;
-            severity: string;
-            name: string;
+            line: number[];
+            count: number;
+            details: Array<{
+                ctx: string;
+                count: number;
+            }>;
         }>;
     };
 }
@@ -36,7 +38,7 @@ export class ScopeManager {
             line: 0,
             head: 'Program',
             conditions: {},
-            types: { summary: {}, details: [] }
+            types: { count: 0, details: [] }
         };
     }
 

@@ -12,14 +12,14 @@ export function createScopeVisitor(
     objects: any[],
     instantiations: any[]
 ): Record<string, any> {
-    
+
     const createScopeRecord = (node: any, type: string): ScopeRecord => ({
         id: node.id?.name || 'anonymous',
         type,
         line: node.loc?.start.line || 0,
         head: getLineContent(lines, node.loc?.start.line || 0),
         conditions: {},
-        types: { summary: {}, details: [] }
+        types: { count: 0, details: [] }
     });
 
     return {
@@ -35,7 +35,7 @@ export function createScopeVisitor(
         // Function and Class scopes
         "FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ClassDeclaration|ClassExpression": {
             enter(path: any) {
-                console.log('!nodes: ', path.node.type)
+                console.log('!nodes: ', path.node.type);
                 const record = createScopeRecord(path.node, path.node.type);
                 objects.push(record);
                 scopeManager.push(record);
@@ -47,10 +47,10 @@ export function createScopeVisitor(
         "ObjectExpression|TSInterfaceDeclaration|TSTypeAliasDeclaration": {
             enter(path: any) {
                 if (!shouldTrackNode(path.node)) return;
-                
+
                 const record = createScopeRecord(path.node, path.node.type);
                 record.conditions = analyzeNodeConditions(path.node);
-                
+
                 const category = path.node.type === 'ObjectExpression' ? 'obj' : 'type';
                 objects.push({ ...record, category });
                 scopeManager.push(record);
@@ -65,7 +65,7 @@ export function createScopeVisitor(
         TSTypeReference: {
             enter(path: any) {
                 if (!path.node.typeParameters) return;
-                
+
                 const record = createScopeRecord(path.node, 'TSTypeReference');
                 record.conditions = analyzeNodeConditions(path.node);
                 instantiations.push(record);
@@ -81,7 +81,7 @@ export function createScopeVisitor(
         NewExpression: {
             enter(path: any) {
                 if (!shouldTrackNode(path.node)) return;
-                
+
                 const record = createScopeRecord(path.node, 'NewExpression');
                 record.conditions = analyzeNodeConditions(path.node);
                 instantiations.push(record);
@@ -92,7 +92,7 @@ export function createScopeVisitor(
         CallExpression: {
             enter(path: any) {
                 if (!path.node.typeParameters) return;
-                
+
                 const record = createScopeRecord(path.node, 'CallExpression');
                 record.conditions = analyzeNodeConditions(path.node);
                 instantiations.push(record);

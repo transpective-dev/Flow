@@ -40,10 +40,23 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
         const condTotal = Object.values(cond).reduce((s: number, v: any) => s + (v || 0), 0) as number;
         const mostUsedCond = Object.entries(cond).sort((a: any, b: any) => b[1] - a[1])[0]?.[0] || 'none';
 
-        const types = scope.types?.summary || {};
+        const typeCount = scope.types?.count || 0;
         const details = scope.types?.details || [];
-        const typeTotal = Object.values(types).reduce((s: number, v: any) => s + (v || 0), 0) as number;
-        const mostUsedType = Object.entries(types).sort((a: any, b: any) => b[1] - a[1])[0]?.[0] || 'none';
+
+        const usedList: Record<string, number> = {};
+        let mostUses = 'none';
+        let maxCount = 0;
+
+        for (const kindEntry of details) {
+            usedList[kindEntry.kind] = kindEntry.count;
+            if (kindEntry.count > maxCount) {
+                maxCount = kindEntry.count;
+                mostUses = kindEntry.kind;
+            }
+        }
+
+        const anyDetail = details.find((d: any) => d.kind === 'any');
+        const howManyAnys = anyDetail ? anyDetail.count : 0;
 
         const estDepth = Math.max(0, (scope.end || 0) - (scope.begin || 0));
 
@@ -65,12 +78,12 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
                 }
             },
             types: {
-                count: typeTotal,
-                mostUses: mostUsedType,
-                usedList: types,
+                count: typeCount,
+                mostUses,
+                usedList,
                 details
             },
-            howManyAnys: types.any || 0
+            howManyAnys
         };
     });
 }

@@ -31,7 +31,7 @@ if (parentPort) {
     parentPort.on('message', async (task: { code: string, payloads: any }) => {
         await new Promise((resolve, reject) => {
             console.log('🔧 Starting AST analysis...');
-            
+
             try {
                 // Parse AST
                 const ast = parse(task.code, {
@@ -66,13 +66,42 @@ if (parentPort) {
                     diagnos: { inst: [], obj: [] }
                 };
 
-                // Merge all visitors into single traverse config
-                const visitors = {
-                    ...createScopeVisitor(scopeManager, lines, objects, instantiations),
-                    ...createTypesVisitor(scopeManager, typeRecorder),
-                    ...createConditionsVisitor(scopeManager),
-                    ...createImportsVisitor(imports, lines)
+                // Helper to safely merge Babel visitors without clobbering identical keys
+                const mergeVisitors = (visitorsArray: any[]) => {
+                    const merged: Record<string, any> = {};
+                    for (const v of visitorsArray) {
+                        for (const [key, val] of Object.entries(v)) {
+                            const value = val as any;
+                            if (!merged[key]) merged[key] = { enter: [], exit: [] };
+                            if (value.enter) merged[key].enter.push(value.enter);
+                            if (value.exit) merged[key].exit.push(value.exit);
+                            if (typeof value === 'function') merged[key].enter.push(value);
+                        }
+                    }
+                    const result: Record<string, any> = {};
+                    for (const [key, handlers] of Object.entries(merged)) {
+                        result[key] = {};
+                        if (handlers.enter && handlers.enter.length > 0) {
+                            result[key].enter = function (path: any, state: any) {
+                                for (const fn of handlers.enter) fn(path, state);
+                            };
+                        }
+                        if (handlers.exit && handlers.exit.length > 0) {
+                            result[key].exit = function (path: any, state: any) {
+                                for (const fn of handlers.exit) fn(path, state);
+                            };
+                        }
+                    }
+                    return result;
                 };
+
+                // Merge all visitors safely
+                const visitors = mergeVisitors([
+                    createScopeVisitor(scopeManager, lines, objects, instantiations),
+                    createTypesVisitor(scopeManager, typeRecorder),
+                    createConditionsVisitor(scopeManager),
+                    createImportsVisitor(imports, lines)
+                ]);
 
                 // Execute traversal
                 traverse(ast, visitors);
@@ -96,9 +125,9 @@ if (parentPort) {
             } catch (error) {
                 console.error('❌ Analysis failed:', error);
                 reject((() => {
-                    parentPort!.postMessage({ 
-                        success: false, 
-                        error: (error as Error).message 
+                    parentPort!.postMessage({
+                        success: false,
+                        error: (error as Error).message
                     });
                 })());
             }

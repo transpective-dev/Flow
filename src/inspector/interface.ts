@@ -104,7 +104,16 @@ export interface UpperEchelonItem {
     types: {
         count: number;
         mostUses: string;
-        usedList: Record<typeKind, number>;
+        usedList: Record<string, number>;
+        details: Array<{
+            kind: string;
+            line: number[];
+            count: number;
+            details: Array<{
+                ctx: string;
+                count: number;
+            }>;
+        }>;
     };
     howManyAnys?: number; // count of 'any' in the check
     estFields?: number; // for instDiagnostics
@@ -256,9 +265,16 @@ type AST_UE = Array<{
         [key in conditionKind]: number;
     };
     types: {
-        type: {
-            [key in typeKind]: number;
-        };
+        count: number;
+        details: Array<{
+            kind: string;
+            line: number[];
+            count: number;
+            details: Array<{
+                ctx: string;
+                count: number;
+            }>;
+        }>;
     };
 }>;
 
