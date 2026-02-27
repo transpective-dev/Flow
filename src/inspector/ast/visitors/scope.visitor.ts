@@ -23,30 +23,65 @@ export function createScopeVisitor(
         'NewExpression', 'CallExpression'
     ]);
 
+    // Recursively count all fields/members at every nesting level
+    const countFieldsRecursive = (n: any): number => {
+        const members =
+            n.properties ||       // ObjectExpression
+            n.body?.body ||       // Class / TSInterface
+            n.members ||          // TSTypeLiteral
+            [];
+        let total = members.length;
+        for (const m of members) {
+            const val = m.value || m.typeAnnotation?.typeAnnotation || m.initializer;
+            if (val && (
+                val.type === 'ObjectExpression' ||
+                val.type === 'TSTypeLiteral'
+            )) {
+                total += countFieldsRecursive(val);
+            }
+        }
+        return total;
+    };
+
+    // Returns the maximum nesting depth inside this node (looking downward, not ancestors)
+    const maxInternalDepth = (n: any): number => {
+        const members =
+            n.properties ||
+            n.body?.body ||
+            n.members ||
+            [];
+        let max = 0;
+        for (const m of members) {
+            const val = m.value || m.typeAnnotation?.typeAnnotation || m.initializer;
+            if (val && (
+                val.type === 'ObjectExpression' ||
+                val.type === 'TSTypeLiteral'
+            )) {
+                max = Math.max(max, 1 + maxInternalDepth(val));
+            }
+        }
+        return max;
+    };
+
     const createScopeRecord = (path: any, type: string): ScopeRecord => {
         const node = path.node;
 
-        // Direct member count only (no recursive traverse — avoids sub-object inflation)
-        let estFields = 0;
-        if (node.type === 'ObjectExpression') estFields = node.properties?.length || 0;
-        else if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') estFields = node.body?.body?.length || 0;
-        else if (node.type === 'TSInterfaceDeclaration') estFields = node.body?.body?.length || 0;
-        else if (node.type === 'TSTypeLiteral') estFields = node.members?.length || 0;
-        else if (node.type === 'TSTypeAliasDeclaration' && node.typeAnnotation?.members) estFields = node.typeAnnotation.members.length;
+        // Recursive estFields — total field count including nested objects
+        const estFields = countFieldsRecursive(node);
 
-        // Depth: only count structurally meaningful ancestor nodes
-        let depth = 0;
-        let p = path;
+        // Internal depth — how deep the structure goes downward
+        const internalDepth = maxInternalDepth(node);
+
+        // Ancestor breakdown — needed for GTD (Generic Type Depth) entropy scoring
         const breakdownMap: Record<string, number> = {};
+        let p = path;
         while (p.parentPath) {
             p = p.parentPath;
             const t = p.node.type;
             if (STRUCTURAL_NODES.has(t)) {
-                depth++;
                 breakdownMap[t] = (breakdownMap[t] || 0) + 1;
             }
         }
-
         const breakdown = Object.entries(breakdownMap).map(([type, count]) => ({ type, count }));
 
         return {
@@ -57,7 +92,7 @@ export function createScopeVisitor(
             conditions: {},
             types: { count: 0, details: [] },
             estFields,
-            depth: { depth, breakdown },
+            depth: { depth: internalDepth, breakdown },
             entropyLevel: 0
         };
     };
