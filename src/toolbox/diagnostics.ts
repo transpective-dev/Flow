@@ -37,8 +37,12 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
 
     return scopes.map(scope => {
         const cond = scope.conditions || {};
-        const condTotal = Object.values(cond).reduce((s: number, v: any) => s + (v || 0), 0) as number;
-        const mostUsedCond = Object.entries(cond).sort((a: any, b: any) => b[1] - a[1])[0]?.[0] || 'none';
+        // Only sum standard control-flow conditions, not metadata like genericParams/isGeneric
+        const standardKeys = ['if', 'switch', 'ternary', 'logical', 'method', 'loop', 'methodChain'];
+        const condTotal = standardKeys.reduce((s: number, k: string) => s + (cond[k] || 0), 0);
+        const mostUsedCond = standardKeys
+            .filter(k => (cond[k] || 0) > 0)
+            .sort((a, b) => (cond[b] || 0) - (cond[a] || 0))[0] || 'none';
 
         const typeCount = scope.types?.count || 0;
         const details = scope.types?.details || [];
@@ -61,7 +65,7 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
         const dObj = scope.depth || { depth: 0, breakdown: [] };
         const nd = dObj.depth || 0;
         const gtd = dObj.breakdown?.reduce((acc: number, x: any) => {
-            if (x.type === 'TSTypeReference' || x.type === 'TSTypeParameterInstantiation') {
+            if (x.type === 'TSTypeReference' || x.type === 'TSTypeParameterInstantiation' || x.type === 'GenericTypeDepth') {
                 return acc + x.count;
             }
             return acc;
@@ -71,13 +75,13 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
         const efRank = ef > 200 ? 4 : ef > 100 ? 3 : ef > 50 ? 2 : 1;
         const ndRank = nd > 30 ? 4 : nd > 20 ? 3 : nd > 10 ? 2 : 1;
         const gtdRank = gtd > 8 ? 4 : gtd > 5 ? 3 : gtd > 3 ? 2 : 1;
-        const rank = Math.max(efRank, ndRank, gtdRank);
+        const rank = (efRank + ndRank + gtdRank);
 
         // Collect reach tags
         const reach: string[] = [];
-        if (efRank >= 2) reach.push(`${efRank}-F`);
-        if (ndRank >= 2) reach.push(`${ndRank}-N`);
-        if (gtdRank >= 2) reach.push(`${gtdRank}-G`);
+        if (efRank >= 1) reach.push(`${efRank}-F`);
+        if (ndRank >= 1) reach.push(`${ndRank}-N`);
+        if (gtdRank >= 1) reach.push(`${gtdRank}-G`);
 
         // Penalty score
         let rawPoint = rank;

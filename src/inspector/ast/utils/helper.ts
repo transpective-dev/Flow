@@ -26,17 +26,17 @@ export function getLineContent(lines: string[], lineNum: number): string {
  */
 export function shouldTrackNode(node: any): boolean {
     const type = node.type;
-    
+
     // Always track these
     if (['ObjectExpression', 'TSInterfaceDeclaration', 'TSMappedType'].includes(type)) {
         return true;
     }
-    
+
     // Track complex type structures
     if (['TSIntersectionType', 'TSUnionType'].includes(type)) {
         return true;
     }
-    
+
     // Type alias - filter pure union types
     if (type === 'TSTypeAliasDeclaration') {
         const inner = node.typeAnnotation?.type;
@@ -48,19 +48,19 @@ export function shouldTrackNode(node: any): boolean {
         }
         return true;
     }
-    
+
     // Type reference - only track with generics
     if (type === 'TSTypeReference') {
         return !!node.typeParameters;
     }
-    
+
     // New expression - exclude collection types
     if (type === 'NewExpression') {
         const calleeName = node.callee?.name;
         const excludeList = ['Array', 'Set', 'Map', 'WeakMap', 'WeakSet', 'Promise'];
         return !(calleeName && excludeList.includes(calleeName));
     }
-    
+
     return false;
 }
 
@@ -69,39 +69,39 @@ export function shouldTrackNode(node: any): boolean {
  */
 export function analyzeNodeConditions(node: any): Record<string, any> {
     const conditions: Record<string, any> = {};
-    
+
     if (node.type === 'ObjectExpression') {
         const props = node.properties || [];
         conditions.propCount = props.length;
-        
+
         const hasNested = props.some(
             (p: any) => p.value?.type === 'ObjectExpression'
         );
         if (hasNested) conditions.nestedLevel = 'deep';
         if (props.length > 5) conditions.isLargeDict = true;
     }
-    
+
     if (node.type === 'TSIntersectionType') {
         conditions.isIntersection = true;
         conditions.mergeCost = node.types?.length || 0;
     }
-    
+
     if (node.type === 'TSUnionType') {
         conditions.isUnion = true;
         conditions.branchCount = node.types?.length || 0;
         if ((node.types?.length || 0) > 3) conditions.checkPressure = 'high';
     }
-    
+
     if (node.typeParameters) {
         conditions.isGeneric = true;
         conditions.paramCount = node.typeParameters.params?.length || 0;
     }
-    
+
     if (node.type === 'TSMappedType') {
         conditions.isMapped = true;
         conditions.complexity = 'high';
     }
-    
+
     return conditions;
 }
 
@@ -111,13 +111,13 @@ export function analyzeNodeConditions(node: any): Record<string, any> {
 export function getTypeContext(path: any): string {
     const parent = path.parent;
     if (!parent) return 'unknown';
-    
+
     if (parent.type === 'TSAsExpression') return 'assertion';
     if (parent.type === 'TSArrayType') return 'array_element';
+    if (parent.type === 'TSTypeParameterInstantiation') return 'generic_param';
     if (parent.typeAnnotation === path.node) return 'annotation';
     if (parent.constraint === path.node) return 'constraint';
-    if (parent.type === 'TSTypeParameterInstantiation') return 'generic_param';
-    
+
     return 'other';
 }
 
@@ -146,7 +146,7 @@ export function debugLineDiscrepancy(code: string, ast: any): void {
     console.log('Split Lines:', splitLines.length);
     console.log('AST Max Line:', astMaxLine);
     console.log('Newline Count:', newlineCount);
-    
+
     if (splitLines.length < astMaxLine - 5) {
         console.error('❌ CRITICAL: Code content mismatch!');
     }

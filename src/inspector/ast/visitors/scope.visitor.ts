@@ -63,6 +63,19 @@ export function createScopeVisitor(
         return max;
     };
 
+    // Counts generic nesting depth DOWNWARD through typeParameters chain
+    // Wrapper<Box<Envelope<'a'>>> → 3
+    const countGenericDepth = (n: any): number => {
+        if (!n.typeParameters?.params?.length) return 0;
+        let maxDepth = 0;
+        for (const param of n.typeParameters.params) {
+            if (param.type === 'TSTypeReference' && param.typeParameters) {
+                maxDepth = Math.max(maxDepth, 1 + countGenericDepth(param));
+            }
+        }
+        return maxDepth > 0 ? maxDepth : 1; // has typeParameters → at least depth 1
+    };
+
     const createScopeRecord = (path: any, type: string): ScopeRecord => {
         const node = path.node;
 
@@ -84,10 +97,18 @@ export function createScopeVisitor(
         }
         const breakdown = Object.entries(breakdownMap).map(([type, count]) => ({ type, count }));
 
+        // For TSTypeReference: compute GTD downward and inject into breakdown
+        if (node.type === 'TSTypeReference' && node.typeParameters) {
+            const gtd = countGenericDepth(node);
+            breakdown.push({ type: 'GenericTypeDepth', count: gtd });
+        }
+
         return {
             id: node.id?.name || 'anonymous',
             type,
             line: node.loc?.start.line || 0,
+            begin: node.loc?.start.line || 0,
+            end: node.loc?.end.line || 0,
             head: getLineContent(lines, node.loc?.start.line || 0),
             conditions: {},
             types: { count: 0, details: [] },
@@ -138,23 +159,34 @@ export function createScopeVisitor(
 
         TSTypeReference: {
             enter(path: any) {
-                if (!path.node.typeParameters) return;
+                // ✅ 核心过滤：没有 typeParameters 的直接跳过（非泛型）
+                if (!path.node.typeParameters || !path.node.typeParameters.params?.length) {
+                    return;
+                }
 
-                // Stop double-counting nested generics
-                // If this Wrapper<Box<Envelope>> is already inside another generic argument list (TSTypeParameterInstantiation),
-                // we skip it, so only the OUTERMOST `Wrapper` creates the tracking scope.
-                const isNestedGeneric = path.findParent((p: any) => p.isTSTypeParameterInstantiation());
+                // ✅ 过滤嵌套泛型：只统计最外层
+                // 例如：Array<Promise<User>> 只统计 Array，不统计 Promise
+                const isNestedGeneric = path.findParent((p: any) =>
+                    p.isTSTypeParameterInstantiation() || p.isTSTypeReference()
+                );
                 if (isNestedGeneric) return;
 
+                // ✅ 记录泛型实例化
                 const record = createScopeRecord(path, 'TSTypeReference');
                 record.conditions = analyzeNodeConditions(path.node);
+
                 instantiations.push(record);
                 scopeManager.push(record);
             },
             exit(path: any) {
-                if (!path.node.typeParameters) return;
+                // ✅ 同样过滤，保持 enter/exit 对称
+                if (!path.node.typeParameters || !path.node.typeParameters.params?.length) {
+                    return;
+                }
 
-                const isNestedGeneric = path.findParent((p: any) => p.isTSTypeParameterInstantiation());
+                const isNestedGeneric = path.findParent((p: any) =>
+                    p.isTSTypeParameterInstantiation() || p.isTSTypeReference()
+                );
                 if (isNestedGeneric) return;
 
                 scopeManager.pop();

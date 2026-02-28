@@ -44,7 +44,7 @@ export class TypeRecorder {
         const scope = this.scopeManager.getSafeCurrent();
         const typeName = path.node.typeName?.name || 'unknown';
         const line = path.node.loc?.start.line || 0;
-        const context = 'type_reference';
+        const context = getTypeContext(path);
 
         scope.types.count += 1;
 

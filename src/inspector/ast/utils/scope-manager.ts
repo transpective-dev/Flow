@@ -7,6 +7,8 @@ export interface ScopeRecord {
     id: string;
     type: string;
     line: number;
+    begin: number;
+    end: number;
     head: string;
     conditions: Record<string, number>;
     types: {
@@ -42,6 +44,8 @@ export class ScopeManager {
             id: 'global',
             type: 'Program',
             line: 0,
+            begin: 0,
+            end: 0,
             head: 'Program',
             conditions: {},
             types: { count: 0, details: [] },
