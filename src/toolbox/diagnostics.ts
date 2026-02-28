@@ -13,7 +13,7 @@ export function buildDefaultTSCData(): TSCData {
         total: { att: '0.00ms', wcl: '0.00ms', wait: '0.00ms' },
         linePerSeconds: 0,
         resolution: {
-            Events: { total: 0, inst: 0, obj: 0 },
+            Events: { total: 0, inst: 0, obj: 0, other: 0 },
             union: {
                 max: 0,
                 avg: { noTrimmed: 0, trimmed: 0 },
@@ -22,6 +22,7 @@ export function buildDefaultTSCData(): TSCData {
         },
         instDiagnostics: { upperEchelon: [] },
         objectDiagnostics: { upperEchelon: [] },
+        otherDiagnostics: { upperEchelon: [] },
         summary: { totalSpend: { inst: '0.00ms', obj: '0.00ms', other: '0.00ms' } },
         verdict: { isHealth: true, checkSpeed: 'F', slowCause: 'H' }
     };
@@ -185,9 +186,10 @@ export function computeUnionInfo(unions: TraceUnionEntry[]): UnionInfo {
 export function computeSummary(
     attMs: number,
     instCount: number,
-    objCount: number
+    objCount: number,
+    otherCount: number
 ): { inst: string; obj: string; other: string } {
-    const total = instCount + objCount || 1;
+    const total = instCount + objCount + otherCount || 1;
     const instMs = attMs * (instCount / total);
     const objMs = attMs * (objCount / total);
     const otherMs = Math.max(0, attMs - instMs - objMs);
@@ -202,7 +204,8 @@ export function computeSummary(
 export function computeVerdict(
     linePerSeconds: number,
     instUE: any[],
-    objUE: any[]
+    objUE: any[],
+    otherUE: any[]
 ): { isHealth: boolean; checkSpeed: string; slowCause: string } {
 
     const slowLps = linePerSeconds > 0 && linePerSeconds < 500;
@@ -211,7 +214,7 @@ export function computeVerdict(
     let rank2Count = 0;
     let rank3PlusCount = 0;
 
-    const allUE = [...instUE, ...objUE];
+    const allUE = [...instUE, ...objUE, ...otherUE];
     for (const ue of allUE) {
         totalScore += (ue.entropyLevel?.rawPoint || 0);
         const rank = (ue as any)._rank || 1;
@@ -245,9 +248,10 @@ export function computeVerdict(
 // to produce the complete TSCData object. This is the main entry point.
 export function buildFullTSCData(trace: TraceDigest, child: any): TSCData {
 
-    const diagnos = child?.diagnos || { inst: [], obj: [] };
+    const diagnos = child?.diagnos || { inst: [], obj: [], other: [] };
     const instArr: any[] = diagnos.inst || [];
     const objArr: any[] = diagnos.obj || [];
+    const otherArr: any[] = diagnos.other || [];
 
     // ── total ──
     const att = trace.checkDuration;
@@ -262,23 +266,25 @@ export function buildFullTSCData(trace: TraceDigest, child: any): TSCData {
     // inst = trace instantiation count (from structuredTypeRelatedTo + instantiateType) + AST inst scope count
     // obj = from AST diagnos.obj count
     const Events = {
-        total: trace.traceInstantiations + instArr.length + objArr.length,
+        total: trace.traceInstantiations + instArr.length + objArr.length + otherArr.length,
         inst: trace.traceInstantiations + instArr.length,
-        obj: objArr.length
+        obj: objArr.length,
+        other: otherArr.length
     };
 
     // ── resolution.union ──
     const union = computeUnionInfo(trace.unions);
 
-    // ── instDiagnostics / objectDiagnostics ──
+    // ── instDiagnostics / objectDiagnostics / otherDiagnostics ──
     const instUE = mapToUpperEchelon(instArr);
     const objUE = mapToUpperEchelon(objArr);
+    const otherUE = mapToUpperEchelon(otherArr);
 
     // ── summary ──
-    const summary = computeSummary(att, Events.inst, Events.obj);
+    const summary = computeSummary(att, Events.inst, Events.obj, Events.other);
 
     // ── verdict ──
-    const verdict = computeVerdict(linePerSeconds, instUE, objUE);
+    const verdict = computeVerdict(linePerSeconds, instUE, objUE, otherUE);
 
     return {
         total: {
@@ -290,6 +296,7 @@ export function buildFullTSCData(trace: TraceDigest, child: any): TSCData {
         resolution: { Events, union },
         instDiagnostics: { upperEchelon: instUE },
         objectDiagnostics: { upperEchelon: objUE },
+        otherDiagnostics: { upperEchelon: otherUE },
         summary: { totalSpend: summary },
         verdict
     };

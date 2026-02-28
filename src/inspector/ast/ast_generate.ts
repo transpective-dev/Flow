@@ -47,6 +47,7 @@ if (parentPort) {
                 console.log('lines: ', lines);
                 const objects: any[] = [];
                 const instantiations: any[] = [];
+                const others: any[] = [];
                 const imports: any[] = [];
 
                 // Initialize managers
@@ -63,7 +64,7 @@ if (parentPort) {
                     lines: lines.length,
                     fileSize: toolbox.sizeConverter(Buffer.byteLength(task.code)),
                     imports: [],
-                    diagnos: { inst: [], obj: [] }
+                    diagnos: { inst: [], obj: [], other: [] }
                 };
 
                 // Helper to safely merge Babel visitors without clobbering identical keys
@@ -97,7 +98,7 @@ if (parentPort) {
 
                 // Merge all visitors safely
                 const visitors = mergeVisitors([
-                    createScopeVisitor(scopeManager, lines, objects, instantiations),
+                    createScopeVisitor(scopeManager, lines, objects, instantiations, others),
                     createTypesVisitor(scopeManager, typeRecorder),
                     createConditionsVisitor(scopeManager),
                     createImportsVisitor(imports, lines)
@@ -110,10 +111,12 @@ if (parentPort) {
                 data.imports = imports;
                 data.diagnos.inst = instantiations;
                 data.diagnos.obj = objects;
+                data.diagnos.other = others;
 
                 console.log('✅ Analysis complete:', {
                     objects: objects.length,
                     instantiations: instantiations.length,
+                    others: others.length,
                     imports: imports.length
                 });
 

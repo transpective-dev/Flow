@@ -65,6 +65,7 @@ export interface TSCEventCounts {
     total: number;
     inst: number;
     obj: number;
+    other: number;
 }
 
 export interface UnionInfo {
@@ -143,6 +144,9 @@ export interface TSCData {
     objectDiagnostics: {
         upperEchelon: UpperEchelonItem[];
     };
+    otherDiagnostics: {
+        upperEchelon: UpperEchelonItem[];
+    };
     summary: {
         totalSpend: {
             inst: string;
@@ -172,7 +176,8 @@ export interface Child {
     };
     diagnos?: {
         inst: AST_UE,
-        obj: AST_UE
+        obj: AST_UE,
+        other: AST_UE
     };
 }
 
@@ -257,7 +262,8 @@ export interface AST {
     imports: ImportItem[];
     diagnos: {
         inst: AST_UE,
-        obj: AST_UE
+        obj: AST_UE,
+        other: AST_UE
     }
 }
 

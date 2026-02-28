@@ -10,7 +10,8 @@ export function createScopeVisitor(
     scopeManager: ScopeManager,
     lines: string[],
     objects: any[],
-    instantiations: any[]
+    instantiations: any[],
+    others: any[]
 ): Record<string, any> {
 
     // Structural node types that count as a real depth layer
@@ -144,8 +145,6 @@ export function createScopeVisitor(
             enter(path: any) {
                 if (!shouldTrackNode(path.node)) return;
 
-                console.log('here is path', path);
-
                 const record = createScopeRecord(path, path.node.type);
                 record.conditions = analyzeNodeConditions(path.node);
 
@@ -202,7 +201,7 @@ export function createScopeVisitor(
 
                 const record = createScopeRecord(path, 'NewExpression');
                 record.conditions = analyzeNodeConditions(path.node);
-                instantiations.push(record);
+                others.push(record);
             }
         },
 
@@ -213,7 +212,7 @@ export function createScopeVisitor(
 
                 const record = createScopeRecord(path, 'CallExpression');
                 record.conditions = analyzeNodeConditions(path.node);
-                instantiations.push(record);
+                others.push(record);
                 scopeManager.push(record);
             },
             exit(path: any) {
