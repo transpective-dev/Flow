@@ -144,6 +144,8 @@ export function createScopeVisitor(
             enter(path: any) {
                 if (!shouldTrackNode(path.node)) return;
 
+                console.log('here is path', path);
+
                 const record = createScopeRecord(path, path.node.type);
                 record.conditions = analyzeNodeConditions(path.node);
 
