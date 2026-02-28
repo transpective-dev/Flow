@@ -60,9 +60,12 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
         const ef = scope.estFields || 0;
         const dObj = scope.depth || { depth: 0, breakdown: [] };
         const nd = dObj.depth || 0;
-        const gtd = dObj.breakdown?.find((x: any) =>
-            x.type === 'TSTypeReference' || x.type === 'TSTypeParameterInstantiation'
-        )?.count || 0;
+        const gtd = dObj.breakdown?.reduce((acc: number, x: any) => {
+            if (x.type === 'TSTypeReference' || x.type === 'TSTypeParameterInstantiation') {
+                return acc + x.count;
+            }
+            return acc;
+        }, 0) || 0;
 
         // Base rank (1-4) per dimension
         const efRank = ef > 200 ? 4 : ef > 100 ? 3 : ef > 50 ? 2 : 1;

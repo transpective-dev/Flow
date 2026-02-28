@@ -136,10 +136,15 @@ export function createScopeVisitor(
             }
         },
 
-        // Type reference with generics
         TSTypeReference: {
             enter(path: any) {
                 if (!path.node.typeParameters) return;
+
+                // Stop double-counting nested generics
+                // If this Wrapper<Box<Envelope>> is already inside another generic argument list (TSTypeParameterInstantiation),
+                // we skip it, so only the OUTERMOST `Wrapper` creates the tracking scope.
+                const isNestedGeneric = path.findParent((p: any) => p.isTSTypeParameterInstantiation());
+                if (isNestedGeneric) return;
 
                 const record = createScopeRecord(path, 'TSTypeReference');
                 record.conditions = analyzeNodeConditions(path.node);
@@ -148,6 +153,10 @@ export function createScopeVisitor(
             },
             exit(path: any) {
                 if (!path.node.typeParameters) return;
+
+                const isNestedGeneric = path.findParent((p: any) => p.isTSTypeParameterInstantiation());
+                if (isNestedGeneric) return;
+
                 scopeManager.pop();
             }
         },
