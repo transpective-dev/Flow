@@ -36,7 +36,7 @@ export type typeKind =
     | 'tuple'
     | 'literal';
 
-export type conditionKind = 'if' | 'switch' | 'ternary' | 'logical' | 'method';
+export type conditionKind = 'if' | 'switch' | 'ternary' | 'logical' | 'method' | 'loop' | 'methodChain';
 
 export type declarationsKind = 'function' | 'class' | 'const' | 'let' | 'var' | 'property' | 'method';
 

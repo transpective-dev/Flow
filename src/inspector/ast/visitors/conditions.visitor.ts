@@ -31,6 +31,10 @@ export function createConditionsVisitor(
         ForOfStatement() { recordCondition('loop'); },
         
         // Method calls
-        MemberExpression() { recordCondition('methodChain'); }
+        MemberExpression() { recordCondition('method'); },
+
+        // just method
+        CallExpression() { recordCondition('methodChain'); },
+        MethodDefinition() { recordCondition('methodChain'); }
     };
 }

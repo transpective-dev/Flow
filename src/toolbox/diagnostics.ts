@@ -111,7 +111,9 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
                     switch: cond.switch || 0,
                     ternary: cond.ternary || 0,
                     logical: cond.logical || 0,
-                    method: cond.method || 0
+                    method: cond.method || 0,
+                    methodChain: cond.methodChain || 0,
+                    loop: cond.loop || 0
                 }
             },
             types: {
