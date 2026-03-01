@@ -55,10 +55,10 @@ export interface SourceMapInfo {
 
 export interface ImportItem {
     name: string;
-    things?: Array<{ name: string; kind: ImportKind }>;
+    things?: Array<{ name: string; kind: ImportKind; spend: number }>;
     linenum: number;
     importStatus: string;
-    spend: TimeSpend;
+    spend: number; // total wct for this import (sum of things[].spend)
 }
 
 export interface TSCEventCounts {
@@ -205,6 +205,7 @@ export interface Report {
         entrypoint: string[];
         count: number;
     };
+    totalProjectSpend?: string; // total wall-clock from buildStart to generateBundle output
     bundles: bundlePkg;
     failedToInspect: {
         list: Array<{
@@ -220,6 +221,7 @@ export interface bundle {
     main: Child;
     childs: Child[];
     analysis: Analysis;
+    entrySpend?: string; // total wct for this entry's complete analysis lifecycle
 }
 
 export interface bundlePkg {
@@ -264,7 +266,8 @@ export interface AST {
         inst: AST_UE,
         obj: AST_UE,
         other: AST_UE
-    }
+    };
+    _actMs?: number; // internal: pure Worker cpu time (ms), stripped before final report
 }
 
 type AST_UE = Array<{

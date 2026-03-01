@@ -44,7 +44,6 @@ if (parentPort) {
 
                 // Prepare data structures
                 const lines = getSafeLines(task.code);
-                console.log('lines: ', lines);
                 const objects: any[] = [];
                 const instantiations: any[] = [];
                 const others: any[] = [];
@@ -105,19 +104,23 @@ if (parentPort) {
                 ]);
 
                 // Execute traversal
+                const act_start = performance.now();
                 traverse(ast, visitors);
+                const act_end = performance.now();
 
                 // Finalize results
                 data.imports = imports;
                 data.diagnos.inst = instantiations;
                 data.diagnos.obj = objects;
                 data.diagnos.other = others;
+                data._actMs = act_end - act_start; // pure CPU parse time, used by main thread
 
                 console.log('✅ Analysis complete:', {
                     objects: objects.length,
                     instantiations: instantiations.length,
                     others: others.length,
-                    imports: imports.length
+                    imports: imports.length,
+                    actMs: data._actMs.toFixed(2)
                 });
 
                 // Send result

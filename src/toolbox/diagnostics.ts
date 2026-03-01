@@ -38,6 +38,8 @@ export function mapToUpperEchelon(scopes: any[]): any[] {
 
     return scopes.map(scope => {
         const cond = scope.conditions || {};
+
+        console.log(scope.conditions);
         // Only sum standard control-flow conditions, not metadata like genericParams/isGeneric
         const standardKeys = ['if', 'switch', 'ternary', 'logical', 'method', 'loop', 'methodChain'];
         const condTotal = standardKeys.reduce((s: number, k: string) => s + (cond[k] || 0), 0);

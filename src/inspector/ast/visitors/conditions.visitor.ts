@@ -34,7 +34,6 @@ export function createConditionsVisitor(
         MemberExpression() { recordCondition('method'); },
 
         // just method
-        CallExpression() { recordCondition('methodChain'); },
-        MethodDefinition() { recordCondition('methodChain'); }
+        CallExpression() { recordCondition('methodChain'); }
     };
 }

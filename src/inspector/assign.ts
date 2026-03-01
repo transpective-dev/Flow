@@ -161,7 +161,9 @@ export class formAssign {
                         kind: payloads.kind || undefined,
                         lines: payloads.lines || undefined,
                         fileSize: payloads.fileSize || undefined,
-                        spend: { act: 0, wct: 0, wait: 0 },
+                        spend: payloads._spend
+                            ? { act: payloads._spend.act, wct: payloads._spend.wct, wait: payloads._spend.wait }
+                            : { act: 0, wct: 0, wait: 0 },
                         sourceMap: { fileSize: '0 B', serializeTime: '0ms', pluginName: 'unknown', mappingsLength: 0 },
                         imports: payloads.imports || [],
                         diagnostics: { tsc: buildDefaultTSCData() },
@@ -342,7 +344,7 @@ export class formAssign {
      * Writes a JSON report for a single entry and coordinates cross-process completion.
      * Emits successMsg to stdout when all entries across all processes have been written.
      */
-    public async writeEntry(entryName: string, payloads: { root: string }) {
+    public async writeEntry(entryName: string, payloads: { root: string; entrySpend?: string; totalProjectSpend?: string }) {
 
         // Run TSC trace analysis before writing
         try {
@@ -413,6 +415,14 @@ export class formAssign {
         if (!entryData) {
             console.warn(`[Flow Inspector] ⚠️ No data found for entry: ${entryName}, skipping write.`);
             return;
+        }
+
+        // Attach timing metadata before writing
+        if (payloads.entrySpend && entryData.bundle) {
+            entryData.bundle.entrySpend = payloads.entrySpend;
+        }
+        if (payloads.totalProjectSpend) {
+            entryData.totalProjectSpend = payloads.totalProjectSpend;
         }
 
         // Sanitize entry name for safe filename

@@ -148,7 +148,7 @@ const backendVitePlugin = (): Plugin => {
 
     return {
         name: `${name}-backend`,
-        
+
         // keep file status as original but compiled
         enforce: 'pre',
 
@@ -243,8 +243,16 @@ const backendVitePlugin = (): Plugin => {
 
                 moduleCount++;
 
+                const wct_start = performance.now();
                 const analyzeTask = analyzeCode(code, payloads).then((res) => {
-                    taskQueue.push({ id, ctx: this, payloads: res });
+                    const wct_end = performance.now();
+                    const wct = wct_end - wct_start;
+                    const act = typeof res._actMs === 'number' ? res._actMs : wct;
+                    taskQueue.push({
+                        id,
+                        ctx: this,
+                        payloads: { ...res, _spend: { act, wct, wait: wct - act } }
+                    });
                 });
 
                 collectedPromises.push(analyzeTask);
@@ -387,7 +395,11 @@ const backendVitePlugin = (): Plugin => {
             // Write one file per entry that was processed in this build
             for (const ep of registerEntry) {
                 const entryName = entryNameMap.get(ep) || toolbox.trimFileName(ep) || 'unknown';
-                await assign.writeEntry(entryName, { root: config.root });
+                await assign.writeEntry(entryName, {
+                    root: config.root,
+                    entrySpend: (performance.now() - start).toFixed(2) + 'ms',
+                    totalProjectSpend: (performance.now() - start).toFixed(2) + 'ms'
+                });
             }
         },
 

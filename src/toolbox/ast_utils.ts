@@ -1,4 +1,4 @@
-import type { AST, TimeSpend } from "../inspector/interface.ts";
+import type { AST } from "../inspector/interface.ts";
 import toolbox from "./converter.ts";
 
 /**
@@ -390,17 +390,16 @@ export function handleImportDeclaration(path: any, data: AST) {
     });
 
     const isExist = data.imports.find((item: any) => item.name === source);
-    const spend: TimeSpend = { act: 0, wct: 0, wait: 0 };
 
     if (isExist) {
-        isExist.things?.push(...items);
+        items.forEach((item: any) => isExist.things?.push(item));
     } else {
         data.imports.push({
             name: source,
-            things: items,
+            things: items.map((item: any) => ({ ...item, spend: 0 })),
             linenum,
             importStatus: 'static',
-            spend
+            spend: 0
         });
     }
 }
@@ -418,7 +417,7 @@ export function handleDynamicImport(node: any, data: AST) {
                 name: source,
                 linenum,
                 importStatus: 'dynamic',
-                spend: { act: 0, wct: 0, wait: 0 }
+                spend: 0
             });
         }
     }
