@@ -41,9 +41,7 @@ export type conditionKind = 'if' | 'switch' | 'ternary' | 'logical' | 'method' |
 export type declarationsKind = 'function' | 'class' | 'const' | 'let' | 'var' | 'property' | 'method';
 
 export interface TimeSpend {
-    act: number; // actual transform time
     wct: number; // wall clock time
-    wait: number; // queue wait time
 }
 
 export interface SourceMapInfo {
@@ -230,7 +228,6 @@ export interface bundlePkg {
             name: string,
             size: string,
             renderSpend: string,
-            disposeSpeed: string,
         }
     },
     assets: { // no provides for dispose Time data is because they havent
@@ -248,7 +245,6 @@ export interface bundlePkg {
         filecount?: number,
         size?: string | number,
         generateSpend?: string | number,
-        disposeSpeed?: string | number,
         fetchFailed?: number
     }
 }

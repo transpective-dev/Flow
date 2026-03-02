@@ -99,7 +99,6 @@ let form: Report = {
             filecount: 0,
             size: 0,
             generateSpend: 0,
-            disposeSpeed: 0,
             fetchFailed: 0
         }
     },
@@ -162,8 +161,8 @@ export class formAssign {
                         lines: payloads.lines || undefined,
                         fileSize: payloads.fileSize || undefined,
                         spend: payloads._spend
-                            ? { act: payloads._spend.act, wct: payloads._spend.wct, wait: payloads._spend.wait }
-                            : { act: 0, wct: 0, wait: 0 },
+                            ? { wct: payloads._spend.wct }
+                            : { wct: 0 },
                         sourceMap: { fileSize: '0 B', serializeTime: '0ms', pluginName: 'unknown', mappingsLength: 0 },
                         imports: payloads.imports || [],
                         diagnostics: { tsc: buildDefaultTSCData() },
@@ -269,7 +268,6 @@ export class formAssign {
 
                     f.bundles.pkg.size = newSize;
                     f.bundles.pkg.generateSpend = newSpend;
-                    f.bundles.pkg.disposeSpeed = newSpend > 0 ? newSize / (newSpend / 1000) : 0;
                     break;
                 case 'other':
                     if (payloads.fetchFailed) {
@@ -339,11 +337,11 @@ export class formAssign {
     }
 
     public bundledTime = 0;
-
+    
     public async checkNoMore(currentBundleTime: number) {
         await new Promise((resolve) => setTimeout(() => resolve(''), 1000));
         console.log('let me see: ', this.bundledTime, currentBundleTime)
-        if (this.bundledTime === currentBundleTime) return console.log(successMsg);
+        if (this.bundledTime === currentBundleTime && this.generated.size === this.bundledTime) return console.log(successMsg);
     }
 
     public reset() {
@@ -351,6 +349,8 @@ export class formAssign {
         diagnosBackup.clear();
         this.bundledTime = 0;
     }
+    
+    public generated = new Set<string>();
 
     /**
      * Writes a JSON report for a single entry and coordinates cross-process completion.
@@ -444,8 +444,14 @@ export class formAssign {
         const safeName = entryName.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_{2,}/g, '_');
         const dumpPath = join(customRoot || process.cwd(), '.flow', 'entries', `flow-report-${safeName}.json`);
         console.log('dumpPath: ', dumpPath);
-        writeFileSync(dumpPath, JSON.stringify(entryData, null, 2));
-        console.log(`[Flow Inspector]: Written entry report → ${dumpPath}`);
+
+        if (this.generated.has(dumpPath)) {
+
+        } else {
+            writeFileSync(dumpPath, JSON.stringify(entryData, null, 2));
+            this.generated.add(dumpPath);
+            console.log(`[Flow Inspector]: Written entry report → ${dumpPath}`);
+        };
 
         // Coordinate completion across all processes via disk
         const written = diskIncrementWrittenCount();

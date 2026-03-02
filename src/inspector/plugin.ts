@@ -148,6 +148,8 @@ const backendVitePlugin = (): Plugin => {
     let bundleStart: number = 0;
     const chunkTracker = new Map<string, number>();
 
+    let wcts = new Map<string, number>();
+
     return {
         name: `${name}-backend`,
 
@@ -250,15 +252,15 @@ const backendVitePlugin = (): Plugin => {
                 moduleCount++;
 
                 const analyzeTask = analyzeCode(code, payloads).then((res) => {
-                    const wct_end = performance.now();
-                    const wct = wct_end - wct_start;
-                    const act = typeof res._actMs === 'number' ? res._actMs : wct;
+                    const wct = wcts.get(res.filePath);
                     taskQueue.push({
                         id,
                         ctx: this,
-                        payloads: { ...res, _spend: { act, wct, wait: wct - act } }
+                        payloads: { ...res, _spend: { wct } }
                     });
                 });
+
+                wcts.set(normalizedPath, performance.now() - wct_start);
 
                 collectedPromises.push(analyzeTask);
 

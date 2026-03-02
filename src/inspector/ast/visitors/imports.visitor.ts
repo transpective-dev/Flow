@@ -24,7 +24,7 @@ export function createImportsVisitor(
             });
 
             const isExist = imports.find((item: any) => item.name === source);
-            const spend: TimeSpend = { act: 0, wct: 0, wait: 0 };
+            const spend: TimeSpend = { wct: 0 };
 
             if (isExist) {
                 isExist.things?.push(...items);
