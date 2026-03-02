@@ -161,7 +161,6 @@ export const startIns = async (root: string, signal: AbortSignal): Promise<{ suc
                 });
 
                 child.on('exit', (code) => {
-                    console.log('[Flow Hub]: Process exited. code: ', code);
                     // Fallback resolve: if successMsg was already received, this is a no-op
                     resolve({ success: false, code: code! });
                 });

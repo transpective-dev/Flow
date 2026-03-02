@@ -229,7 +229,7 @@ export interface bundlePkg {
         [name: string]: {
             name: string,
             size: string,
-            att: string,
+            renderSpend: string,
             disposeSpeed: string,
         }
     },
@@ -247,7 +247,7 @@ export interface bundlePkg {
         path: string,
         filecount?: number,
         size?: string | number,
-        att?: string | number,
+        generateSpend?: string | number,
         disposeSpeed?: string | number,
         fetchFailed?: number
     }

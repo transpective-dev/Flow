@@ -17,7 +17,7 @@ export function createTypesVisitor(
         // Primitive type keywords
         "TSAnyKeyword|TSUnknownKeyword|TSVoidKeyword|TSNeverKeyword": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 const typeName = path.node.type
                 .replace('TS', '')
                 .replace('Keyword', '')
@@ -29,7 +29,7 @@ export function createTypesVisitor(
         // Common type keywords
         "TSStringKeyword|TSNumberKeyword|TSBooleanKeyword|TSObjectKeyword": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 const typeName = path.node.type
                 .replace('TS', '')
                 .replace('Keyword', '')
@@ -41,7 +41,7 @@ export function createTypesVisitor(
         // Complex type structures (wrappers)
         "TSArrayType|TSFunctionType|TSTupleType": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 const typeName = path.node.type.replace('TS', '').toLowerCase();
                 typeRecorder.record(typeName, path);
             }
@@ -50,8 +50,8 @@ export function createTypesVisitor(
         // Type intersections and unions
         "TSIntersectionType|TSUnionType": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
-                console.log('nodes: ', path.node.type)
+                
+                
                 const typeName = path.node.type.replace('TS', '').toLowerCase();
                 typeRecorder.record(typeName, path);
             }
@@ -60,7 +60,7 @@ export function createTypesVisitor(
         // Type assertions (as any, <any>, value!)
         "TSAsExpression|TSTypeAssertion|TSNonNullExpression": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 const scope = scopeManager.getSafeCurrent();
                 scope.conditions.typeAssertion = (scope.conditions.typeAssertion || 0) + 1;
             }
@@ -69,7 +69,7 @@ export function createTypesVisitor(
         // Generic parameters
         "TSTypeParameter|TSTypeParameterDeclaration|TSTypeParameterInstantiation": {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 const scope = scopeManager.getSafeCurrent();
                 scope.conditions.genericParams = (scope.conditions.genericParams || 0) + 1;
             }
@@ -78,7 +78,7 @@ export function createTypesVisitor(
         // Type references (Dict<T>, Map<K,V>)
         TSTypeReference: {
             enter(path: any) {
-                console.log('nodes: ', path.node.type)
+                
                 typeRecorder.recordReference(path);
             }
         }

@@ -98,7 +98,7 @@ let form: Report = {
             path: "",
             filecount: 0,
             size: 0,
-            att: 0,
+            generateSpend: 0,
             disposeSpeed: 0,
             fetchFailed: 0
         }
@@ -263,7 +263,13 @@ export class formAssign {
                 case 'pkg':
                     f.bundles.pkg.name = payloads.name;
                     f.bundles.pkg.path = payloads.path;
-                    f.bundles.pkg.size = (f.bundles.pkg.size as number) + payloads.size;
+
+                    const newSize = (f.bundles.pkg.size as number) + payloads.size;
+                    const newSpend = (f.bundles.pkg.generateSpend as number) + payloads.generateSpend;
+
+                    f.bundles.pkg.size = newSize;
+                    f.bundles.pkg.generateSpend = newSpend;
+                    f.bundles.pkg.disposeSpeed = newSpend > 0 ? newSize / (newSpend / 1000) : 0;
                     break;
                 case 'other':
                     if (payloads.fetchFailed) {
@@ -284,7 +290,7 @@ export class formAssign {
                         f.bundles.chunks[payloads.name] = {
                             ...payloads,
                             size: payloads.size.toFixed(2) + 'KB',
-                            att: payloads.att.toFixed(2) + 'ms',
+                            renderSpend: payloads.renderSpend.toFixed(2) + 'ms',
                             disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
                         };
 
@@ -334,6 +340,12 @@ export class formAssign {
 
     public bundledTime = 0;
 
+    public async checkNoMore(currentBundleTime: number) {
+        await new Promise((resolve) => setTimeout(() => resolve(''), 1000));
+        console.log('let me see: ', this.bundledTime, currentBundleTime)
+        if (this.bundledTime === currentBundleTime) return console.log(successMsg);
+    }
+
     public reset() {
         forms = {}; // Clear all isolated forms
         diagnosBackup.clear();
@@ -347,6 +359,8 @@ export class formAssign {
     public async writeEntry(entryName: string, payloads: { root: string; entrySpend?: string; totalProjectSpend?: string }) {
 
         // Run TSC trace analysis before writing
+
+        console.log('::checker1')
         try {
             console.log('[Flow Trace]: Starting TSC Trace analysis...');
             const traceResults = await parseTrace(payloads.root);
@@ -359,6 +373,7 @@ export class formAssign {
         } catch (e) {
             console.log('[Flow Trace]: trace generate failed by: ', e);
         }
+        console.log('::checker2')
 
         // ── Final Unconditional Sweep ──
         // Ensures EVERY child has populated upperEchelon in diagnostics.tsc.
@@ -439,28 +454,14 @@ export class formAssign {
         console.log(`[Flow Inspector]: Progress ${written}/${expected} entries written.`);
 
         if (written >= expected && expected > 0) {
-            console.log(`[Flow Inspector]: All reports written. Entering 10s hesitation wait...`);
             const currentBundleTime = this.bundledTime;
-
-            await new Promise((resolve) => setTimeout(() => resolve(''), 10000));
-
+            
             if (this.bundledTime === currentBundleTime) {
-                console.log(`[Flow Inspector]: No further builds detected in 10s. Finishing.`);
-                console.log(successMsg);
+                this.checkNoMore(currentBundleTime);
             } else {
                 console.log(`[Flow Inspector]: Build restarted during wait (${currentBundleTime} -> ${this.bundledTime}), aborting exit signal.`);
             }
 
-        }
-    }
-
-    /** Legacy write — kept for backward compat. Delegates to writeEntry. */
-    public async write(expectedEntries: number, entrys: Set<string>, payloads: { root: string }) {
-
-        console.log('[Flow Inspector (legacy write)]: delegating to writeEntry...');
-        for (const entry of entrys) {
-            const entryName = toolbox.trimFileName(entry.replace(/\\/g, '/')) || 'unknown';
-            await this.writeEntry(entryName, payloads);
         }
     }
 }

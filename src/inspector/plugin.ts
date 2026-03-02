@@ -137,6 +137,9 @@ let taskQueue: { id: string, ctx: unknown, payloads: any }[] = [];
 const backendVitePlugin = (): Plugin => {
 
     let start: number;
+    let end: number;
+
+    let savePhase = [];
 
     let entryPath: string = 'unknown';
 
@@ -273,13 +276,18 @@ const backendVitePlugin = (): Plugin => {
         },
 
         renderChunk(code, chunk) {
-            chunkTracker.set(chunk.moduleIds[0], performance.now());
-            console.log('chunk Tracker: ', chunk.moduleIds[0]);
+            const firstModuleId = chunk.moduleIds[0];
+            // 只记录首次调用（= 渲染开始时刻），不覆盖
+            if (firstModuleId && !chunkTracker.has(firstModuleId)) {
+                chunkTracker.set(firstModuleId, performance.now());
+            }
+            console.log('chunk Tracker: ', firstModuleId);
             return null;
         },
 
         // get bundle info
         async generateBundle(options, bundle) {
+
             let totalSize = 0;
 
             writeFileSync('./chunkTracker.json', JSON.stringify([options, bundle], null, 2));
@@ -304,13 +312,16 @@ const backendVitePlugin = (): Plugin => {
 
                         totalSize += sizeInKB;
 
-                        const chunkDuration = chunkStartTime! - bundleStart;
+                        // 渲染开始时刻由 renderChunk 首次记录，duration = 完成 - 开始
+                        const chunkDuration = chunkStartTime
+                            ? performance.now() - chunkStartTime
+                            : 0;
 
                         const content = {
                             type: asset.type,
                             name: fileName,
                             size: sizeInKB, // number
-                            att: chunkDuration, // number
+                            renderSpend: chunkDuration, // number
                             disposeSpeed: chunkDuration ? sizeInKB / (chunkDuration / 1000) : 0 // number
                         };
 
@@ -353,7 +364,8 @@ const backendVitePlugin = (): Plugin => {
             const pkg = {
                 name: toolbox.trimFileName(outPath) || 'unknown',
                 path: outPath,
-                size: totalSize
+                size: totalSize,
+                generateSpend: performance.now() - bundleStart  // 仅统计 Bundle 生成阶段
             };
 
             assign.receiver('pkg', '', pkg);
@@ -363,6 +375,12 @@ const backendVitePlugin = (): Plugin => {
             // Wait for all async AST analysis tasks to finish
             // Done here in generateBundle (not closeBundle) to prevent lifecycle hook blocking
             await Promise.allSettled(collectedPromises);
+
+            end = performance.now();
+
+            savePhase.push(end - start);
+
+            start = performance.now();
 
             console.log('[Flow generateBundle]: collectedPromises settled:', collectedPromises.length);
 
@@ -403,7 +421,12 @@ const backendVitePlugin = (): Plugin => {
             }
         },
 
-        closeBundle() {
+        writeBundle() {
+
+            end = performance.now();
+
+            savePhase.push(end - start);
+            console.log('done at: ', savePhase, entryPath);
             // intentionally empty — all work moved to generateBundle to prevent lifecycle blocking
         }
     };
