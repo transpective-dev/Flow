@@ -131,6 +131,7 @@ function resolveEntryOwner(ctx: unknown, id: string): string | null {
 let failed = 0;
 let taskQueue: { id: string, ctx: unknown, payloads: any }[] = [];
 
+
 // ── Backend Plugin (Vite) ──
 // Uses Vite's transform/buildStart/closeBundle hooks.
 // No NODE_OPTIONS, no esbuild patching, no ESM loader needed.
@@ -138,8 +139,6 @@ const backendVitePlugin = (): Plugin => {
 
     let start: number;
     let end: number;
-
-    let savePhase = [];
 
     let entryPath: string = 'unknown';
 
@@ -223,19 +222,23 @@ const backendVitePlugin = (): Plugin => {
         },
 
         // transform is called for every module — equivalent to esbuild's onLoad
-        async transform(code, id) {
+        transform(code, id) {
 
             try {
 
+                const wct_start = performance.now();
+                
                 if (!isActive) return null;
 
                 // skip node_modules
                 if (id.includes('node_modules')) return null;
 
+                
                 // only target source files (allow query params like ?vue&type=script)
                 if (!/\.(ts|js|tsx|jsx|vue)($|\?)/.test(id)) return null;
 
                 const normalizedPath = id.replace(/\\/g, '/');
+                console.log('what is id: ', normalizedPath)
 
                 const payloads: ast_paylaods = {
                     file: {
@@ -246,7 +249,6 @@ const backendVitePlugin = (): Plugin => {
 
                 moduleCount++;
 
-                const wct_start = performance.now();
                 const analyzeTask = analyzeCode(code, payloads).then((res) => {
                     const wct_end = performance.now();
                     const wct = wct_end - wct_start;
@@ -374,13 +376,9 @@ const backendVitePlugin = (): Plugin => {
 
             // Wait for all async AST analysis tasks to finish
             // Done here in generateBundle (not closeBundle) to prevent lifecycle hook blocking
+            end = performance.now() - start;
+
             await Promise.allSettled(collectedPromises);
-
-            end = performance.now();
-
-            savePhase.push(end - start);
-
-            start = performance.now();
 
             console.log('[Flow generateBundle]: collectedPromises settled:', collectedPromises.length);
 
@@ -419,15 +417,14 @@ const backendVitePlugin = (): Plugin => {
                     totalProjectSpend: (performance.now() - start).toFixed(2) + 'ms'
                 });
             }
+
         },
 
-        writeBundle() {
-
-            end = performance.now();
-
-            savePhase.push(end - start);
-            console.log('done at: ', savePhase, entryPath);
-            // intentionally empty — all work moved to generateBundle to prevent lifecycle blocking
+        writeBundle(options, bundle) {
+            start = performance.now();
+        },
+        closeBundle() {
+            console.log(`final spend: sum: ${performance.now() - start + end} end: ${end}`);
         }
     };
 
