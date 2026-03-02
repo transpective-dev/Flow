@@ -326,7 +326,6 @@ const backendVitePlugin = (): Plugin => {
                             name: fileName,
                             size: sizeInKB, // number
                             renderSpend: chunkDuration, // number
-                            disposeSpeed: chunkDuration ? sizeInKB / (chunkDuration / 1000) : 0 // number
                         };
 
                         send_c = content;
@@ -354,6 +353,8 @@ const backendVitePlugin = (): Plugin => {
                         send_c = content;
 
                     }
+
+                    console.log('current type: ', send_c?.type, send_c?.name)
 
 
                     assign.receiver('content', '', send_c!);
@@ -416,18 +417,11 @@ const backendVitePlugin = (): Plugin => {
                 await assign.writeEntry(entryName, {
                     root: config.root,
                     entrySpend: (performance.now() - start).toFixed(2) + 'ms',
-                    totalProjectSpend: (performance.now() - start).toFixed(2) + 'ms'
+                    totalProjectSpend: (end).toFixed(2) + 'ms'
                 });
             }
 
         },
-
-        writeBundle(options, bundle) {
-            start = performance.now();
-        },
-        closeBundle() {
-            console.log(`final spend: sum: ${performance.now() - start + end} end: ${end}`);
-        }
     };
 
 };

@@ -199,11 +199,13 @@ export interface Analysis {
 }
 
 export interface Report {
+    basic: {
+        att: string;
+    }
     entrypoint: {
         entrypoint: string[];
         count: number;
     };
-    totalProjectSpend?: string; // total wall-clock from buildStart to generateBundle output
     bundles: bundlePkg;
     failedToInspect: {
         list: Array<{
@@ -219,7 +221,6 @@ export interface bundle {
     main: Child;
     childs: Child[];
     analysis: Analysis;
-    entrySpend?: string; // total wct for this entry's complete analysis lifecycle
 }
 
 export interface bundlePkg {
@@ -238,13 +239,12 @@ export interface bundlePkg {
                 [name: string]: string
             }
         }
-    },
-    pkg: {
+    } | 'no asset detected' ,
+    summary: {
         name: string,
         path: string,
         filecount?: number,
         size?: string | number,
-        generateSpend?: string | number,
         fetchFailed?: number
     }
 }

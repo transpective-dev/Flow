@@ -80,25 +80,21 @@ const diagnosBackup = new Map<string, { inst: any[], obj: any[] }>();
 
 // report temp
 let form: Report = {
+    basic: {
+        att: "",
+    },
     entrypoint: {
         entrypoint: [],
         count: 0
     },
     bundles: {
         chunks: {},
-        assets: {
-            filecount: 0,
-            filesize: 0,
-            upperEchelon: {
-                size: {}
-            }
-        },
-        pkg: {
+        assets: 'no asset detected',
+        summary: {
             name: "",
             path: "",
             filecount: 0,
             size: 0,
-            generateSpend: 0,
             fetchFailed: 0
         }
     },
@@ -260,18 +256,16 @@ export class formAssign {
                     }
                     break;
                 case 'pkg':
-                    f.bundles.pkg.name = payloads.name;
-                    f.bundles.pkg.path = payloads.path;
+                    f.bundles.summary.name = payloads.name;
+                    f.bundles.summary.path = payloads.path;
 
-                    const newSize = (f.bundles.pkg.size as number) + payloads.size;
-                    const newSpend = (f.bundles.pkg.generateSpend as number) + payloads.generateSpend;
+                    const newSize = (f.bundles.summary.size as number) + payloads.size;
 
-                    f.bundles.pkg.size = newSize;
-                    f.bundles.pkg.generateSpend = newSpend;
+                    f.bundles.summary.size = newSize;
                     break;
                 case 'other':
                     if (payloads.fetchFailed) {
-                        f.bundles.pkg.fetchFailed ? f.bundles.pkg.fetchFailed += payloads.fetchFailed : f.bundles.pkg.fetchFailed = payloads.fetchFailed;
+                        f.bundles.summary.fetchFailed ? f.bundles.summary.fetchFailed += payloads.fetchFailed : f.bundles.summary.fetchFailed = payloads.fetchFailed;
                     };
 
                     if (payloads.failList) {
@@ -289,7 +283,6 @@ export class formAssign {
                             ...payloads,
                             size: payloads.size.toFixed(2) + 'KB',
                             renderSpend: payloads.renderSpend.toFixed(2) + 'ms',
-                            disposeSpeed: payloads.disposeSpeed.toFixed(2) + 'KB/s'
                         };
 
                         console.log('payloads: ', payloads);
@@ -299,36 +292,35 @@ export class formAssign {
                         console.log('we are in asset, payload: ', payloads);
                         const asset = f.bundles.assets;
 
-                        // 1. Accumulate Values
-                        if (typeof asset.filecount === 'undefined') asset.filecount = 0;
-                        if (typeof asset.filesize === 'undefined') asset.filesize = 0;
+                        if (asset !== 'no asset detected') {
+                            // 1. Accumulate Values
+                            asset.filecount++;
+                            asset.filesize = (asset.filesize as number) + payloads.size;
 
-                        asset.filecount++;
-                        asset.filesize += payloads.size;
+                            // 2. Update Top 3 (Rolling Leaderboard)
+                            const updateTop3 = (category: 'size', key: string, value: number) => {
+                                const params = {
+                                    size: 'KB'
+                                };
 
-                        // 2. Update Top 3 (Rolling Leaderboard)
-                        const updateTop3 = (category: 'size', key: string, value: number) => {
-                            const params = {
-                                size: 'KB'
+                                if (!asset.upperEchelon) asset.upperEchelon = { size: {} };
+                                if (!asset.upperEchelon[category]) asset.upperEchelon[category] = {};
+
+                                const target = asset.upperEchelon[category];
+                                const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
+
+                                arr.push({ key, value });
+                                arr.sort((a, b) => b.value - a.value); // Descending
+                                if (arr.length > 3) arr.pop(); // Keep top 3
+
+                                // Reconstruct object
+                                const newObj: any = {};
+                                arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
+                                asset.upperEchelon[category] = newObj;
                             };
 
-                            if (!asset.upperEchelon) asset.upperEchelon = { size: {} };
-                            if (!asset.upperEchelon[category]) asset.upperEchelon[category] = {};
-
-                            const target = asset.upperEchelon[category];
-                            const arr = Object.entries(target).map(([k, v]) => ({ key: k, value: parseFloat(v as string) }));
-
-                            arr.push({ key, value });
-                            arr.sort((a, b) => b.value - a.value); // Descending
-                            if (arr.length > 3) arr.pop(); // Keep top 3
-
-                            // Reconstruct object
-                            const newObj: any = {};
-                            arr.forEach(item => newObj[item.key] = item.value.toFixed(2) + params[category]);
-                            asset.upperEchelon[category] = newObj;
-                        };
-
-                        updateTop3('size', payloads.name, payloads.size);
+                            updateTop3('size', payloads.name, payloads.size);
+                        }
                         console.log('Finished updating asset for form: ', entryName);
                     }
                     break;
@@ -337,7 +329,7 @@ export class formAssign {
     }
 
     public bundledTime = 0;
-    
+
     public async checkNoMore(currentBundleTime: number) {
         await new Promise((resolve) => setTimeout(() => resolve(''), 1000));
         console.log('let me see: ', this.bundledTime, currentBundleTime)
@@ -349,7 +341,7 @@ export class formAssign {
         diagnosBackup.clear();
         this.bundledTime = 0;
     }
-    
+
     public generated = new Set<string>();
 
     /**
@@ -373,7 +365,7 @@ export class formAssign {
         } catch (e) {
             console.log('[Flow Trace]: trace generate failed by: ', e);
         }
-        console.log('::checker2')
+        console.log('::checker2');
 
         // ── Final Unconditional Sweep ──
         // Ensures EVERY child has populated upperEchelon in diagnostics.tsc.
@@ -433,12 +425,11 @@ export class formAssign {
         }
 
         // Attach timing metadata before writing
-        if (payloads.entrySpend && entryData.bundle) {
-            entryData.bundle.entrySpend = payloads.entrySpend;
-        }
         if (payloads.totalProjectSpend) {
-            entryData.totalProjectSpend = payloads.totalProjectSpend;
+            entryData.basic.att = payloads.totalProjectSpend;
         }
+
+        entryData.bundles.summary.filecount = entryData.bundles.assets !== 'no asset detected' ? entryData.bundles.assets.filecount : 0 + Object.keys(entryData.bundles.chunks).length;
 
         // Sanitize entry name for safe filename
         const safeName = entryName.replace(/[^a-zA-Z0-9_\-.]/g, '_').replace(/_{2,}/g, '_');
@@ -461,7 +452,7 @@ export class formAssign {
 
         if (written >= expected && expected > 0) {
             const currentBundleTime = this.bundledTime;
-            
+
             if (this.bundledTime === currentBundleTime) {
                 this.checkNoMore(currentBundleTime);
             } else {
