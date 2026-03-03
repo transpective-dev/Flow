@@ -200,6 +200,14 @@ export class formAssign {
                             if (currentBundle.main?.fileName === traceFileName) {
                                 console.log('[::debug] Matched main:', traceFileName);
                                 currentBundle.main.diagnostics.tsc = buildFullTSCData(trace, currentBundle.main);
+                                // Apply per-import resolve times from trace
+                                if (trace.importResolveTimes) {
+                                    console.log('here is importResolveTimes: ', trace.importResolveTimes);
+                                    for (const imp of (currentBundle.main.imports || [])) {
+                                        const ms = trace.importResolveTimes[imp.name];
+                                        if (ms !== undefined) imp.spend = ms;
+                                    }
+                                }
                                 // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
 
@@ -208,6 +216,14 @@ export class formAssign {
                             if (target) {
                                 console.log('[::debug] Matched child:', traceFileName);
                                 target.diagnostics.tsc = buildFullTSCData(trace, target);
+                                // Apply per-import resolve times from trace
+                                if (trace.importResolveTimes) {
+                                    for (const imp of (target.imports || [])) {
+                                        console.log('here is importResolveTimes: ', trace.importResolveTimes);
+                                        const ms = trace.importResolveTimes[imp.name];
+                                        if (ms !== undefined) imp.spend = ms;
+                                    }
+                                }
                                 // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
                         });
@@ -332,7 +348,6 @@ export class formAssign {
 
     public async checkNoMore(currentBundleTime: number) {
         await new Promise((resolve) => setTimeout(() => resolve(''), 1000));
-        console.log('let me see: ', this.bundledTime, currentBundleTime)
         if (this.bundledTime === currentBundleTime && this.generated.size === this.bundledTime) return console.log(successMsg);
     }
 

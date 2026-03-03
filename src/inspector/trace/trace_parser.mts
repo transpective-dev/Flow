@@ -171,6 +171,25 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
                 }
                 continue;
             }
+
+            // resolveModuleName: fired when TSC resolves an import path.
+            // args.containingFile = the file doing the import
+            // args.moduleName     = the module string (matches ImportItem.name exactly)
+            // ph is always 'X' (complete event with dur)
+            if (event.name === 'resolveModuleName' && event.ph === 'X') {
+                console.log('here is event: ', event);
+                const containingFile = event.args?.containingFile || '';
+                const moduleName = event.args?.moduleName || '';
+                if (containingFile && moduleName) {
+                    const digest = ensureDigest(digestMap, containingFile);
+                    if (!digest.importResolveTimes) digest.importResolveTimes = {};
+                    const prevMs = digest.importResolveTimes[moduleName] ?? 0;
+                    digest.importResolveTimes[moduleName] = parseFloat(
+                        (prevMs + (event.dur || 0) / 1000).toFixed(3)
+                    );
+                }
+                continue;
+            }
         }
 
         // Calculate totalDuration for each digest

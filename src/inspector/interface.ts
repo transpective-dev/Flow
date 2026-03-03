@@ -239,7 +239,7 @@ export interface bundlePkg {
                 [name: string]: string
             }
         }
-    } | 'no asset detected' ,
+    } | 'no asset detected',
     summary: {
         name: string,
         path: string,
@@ -318,6 +318,11 @@ export interface TraceDigest {
     // ── Union info (from types.json) ──
     // Extracted union type member counts found during type checking of this file
     unions: TraceUnionEntry[];
+
+    // ── Import resolve times (from trace.json resolveModuleName events) ──
+    // Key: module name exactly as written in import statement (e.g. 'vue', './utils')
+    // Value: total resolve time in ms (accumulated across all resolution attempts)
+    importResolveTimes?: Record<string, number>;
     diagnos?: {
         inst: AST_UE,
         obj: AST_UE
