@@ -2,8 +2,6 @@
  * Import Visitor - Tracks static and dynamic imports
  */
 
-import type { TimeSpend } from '../../interface.ts';
-
 export function createImportsVisitor(
     imports: any[],
     lines: string[]
@@ -24,7 +22,6 @@ export function createImportsVisitor(
             });
 
             const isExist = imports.find((item: any) => item.name === source);
-            const spend: TimeSpend = { wct: 0 };
 
             if (isExist) {
                 isExist.things?.push(...items);
@@ -34,7 +31,6 @@ export function createImportsVisitor(
                     things: items,
                     linenum,
                     importStatus: 'static',
-                    spend
                 });
             }
         },
@@ -53,7 +49,6 @@ export function createImportsVisitor(
                         name: source,
                         linenum,
                         importStatus: 'dynamic',
-                        spend: { act: 0, wct: 0, wait: 0 }
                     });
                 }
             }

@@ -396,10 +396,9 @@ export function handleImportDeclaration(path: any, data: AST) {
     } else {
         data.imports.push({
             name: source,
-            things: items.map((item: any) => ({ ...item, spend: 0 })),
+            things: items.map((item: any) => ({ ...item, parseSpend: 0 })),
             linenum,
             importStatus: 'static',
-            spend: 0
         });
     }
 }
@@ -417,7 +416,6 @@ export function handleDynamicImport(node: any, data: AST) {
                 name: source,
                 linenum,
                 importStatus: 'dynamic',
-                spend: 0
             });
         }
     }

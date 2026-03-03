@@ -56,7 +56,6 @@ export interface ImportItem {
     things?: Array<{ name: string; kind: ImportKind; spend: number }>;
     linenum: number;
     importStatus: string;
-    spend: number; // total wct for this import (sum of things[].spend)
 }
 
 export interface TSCEventCounts {

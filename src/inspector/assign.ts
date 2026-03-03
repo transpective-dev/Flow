@@ -366,7 +366,7 @@ export class formAssign {
 
                         const name: string = child.filePath.toString();
 
-                        const imports: {[key: string]: number} = {};
+                        const imports: { [key: string]: number } = {};
                         for (const imp of child.imports) {
                             imports[imp.name.toString()] = 0;
                         }
@@ -439,6 +439,41 @@ export class formAssign {
                 (child as any).diagnos = undefined;
             }
             console.log(`[Flow Sweep]: ${rebuilt}/${allChildren.length} children rebuilt, ${diagnosBackup.size} backups available`);
+
+            // Severity score helpers — higher score = more severe = ranked first (descending)
+            const instScore = (x: any): number =>
+                (x.entropyLevel?.rawPoint ?? 0) * 3 +
+                (x.spend ?? 0) * 1 +
+                (x.types?.count ?? 0) * 1;
+
+            const objScore = (x: any): number =>
+                (x.entropyLevel?.rawPoint ?? 0) * 3 +
+                (x.estFields ?? 0) * 2 +
+                (x.spend ?? 0) * 1 +
+                (x.types?.count ?? 0) * 1;
+
+            const otherScore = (x: any): number =>
+                (x.spend ?? 0) * 1 +
+                (x.types?.count ?? 0) * 1;
+
+            sweepData.bundle.childs.forEach((child: any) => {
+
+                child.diagnostics.tsc.instDiagnostics.upperEchelon =
+                    child.diagnostics.tsc.instDiagnostics.upperEchelon
+                        .sort((a: any, b: any) => instScore(b) - instScore(a))
+                        .slice(0, 3);
+
+                child.diagnostics.tsc.objectDiagnostics.upperEchelon =
+                    child.diagnostics.tsc.objectDiagnostics.upperEchelon
+                        .sort((a: any, b: any) => objScore(b) - objScore(a))
+                        .slice(0, 3);
+
+                child.diagnostics.tsc.otherDiagnostics.upperEchelon =
+                    child.diagnostics.tsc.otherDiagnostics.upperEchelon
+                        .sort((a: any, b: any) => otherScore(b) - otherScore(a))
+                        .slice(0, 3);
+            });
+
         }
 
         // Set entrypoint metadata from the specific isolated form
