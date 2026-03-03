@@ -1,4 +1,4 @@
-import type { Report, bundle, Child, TraceDigest } from "./interface.ts";
+import type { Report, bundle, Child, TraceDigest, arr } from "./interface.ts";
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import toolbox from '../toolbox/converter.ts';
@@ -200,14 +200,6 @@ export class formAssign {
                             if (currentBundle.main?.fileName === traceFileName) {
                                 console.log('[::debug] Matched main:', traceFileName);
                                 currentBundle.main.diagnostics.tsc = buildFullTSCData(trace, currentBundle.main);
-                                // Apply per-import resolve times from trace
-                                if (trace.importResolveTimes) {
-                                    console.log('here is importResolveTimes: ', trace.importResolveTimes);
-                                    for (const imp of (currentBundle.main.imports || [])) {
-                                        const ms = trace.importResolveTimes[imp.name];
-                                        if (ms !== undefined) imp.spend = ms;
-                                    }
-                                }
                                 // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
 
@@ -216,14 +208,6 @@ export class formAssign {
                             if (target) {
                                 console.log('[::debug] Matched child:', traceFileName);
                                 target.diagnostics.tsc = buildFullTSCData(trace, target);
-                                // Apply per-import resolve times from trace
-                                if (trace.importResolveTimes) {
-                                    for (const imp of (target.imports || [])) {
-                                        console.log('here is importResolveTimes: ', trace.importResolveTimes);
-                                        const ms = trace.importResolveTimes[imp.name];
-                                        if (ms !== undefined) imp.spend = ms;
-                                    }
-                                }
                                 // Do NOT delete diagnos here — final sweep in writeEntry handles cleanup
                             }
                         });
@@ -348,6 +332,7 @@ export class formAssign {
 
     public async checkNoMore(currentBundleTime: number) {
         await new Promise((resolve) => setTimeout(() => resolve(''), 1000));
+        console.log('let me see: ', this.bundledTime, currentBundleTime)
         if (this.bundledTime === currentBundleTime && this.generated.size === this.bundledTime) return console.log(successMsg);
     }
 
@@ -365,12 +350,39 @@ export class formAssign {
      */
     public async writeEntry(entryName: string, payloads: { root: string; entrySpend?: string; totalProjectSpend?: string }) {
 
+        const sweepData = forms[entryName];
         // Run TSC trace analysis before writing
 
-        console.log('::checker1')
+        console.log('::checker1');
+
+        const childsArr = (() => {
+
+            const arr: arr = {};
+
+            if (sweepData) {
+                const allChildren = [sweepData.bundle.main, ...sweepData.bundle.childs].filter(Boolean);
+                for (const child of allChildren) {
+                    if (child.filePath && child.imports.length > 0) {
+
+                        const name: string = child.filePath.toString();
+
+                        const imports: {[key: string]: number} = {};
+                        for (const imp of child.imports) {
+                            imports[imp.name.toString()] = 0;
+                        }
+                        arr[name] = imports;
+
+                    }
+                }
+            }
+            return arr;
+        })();
+
+        console.log('here is childsArr: ', JSON.stringify(childsArr));
+
         try {
             console.log('[Flow Trace]: Starting TSC Trace analysis...');
-            const traceResults = await parseTrace(payloads.root);
+            const traceResults = await parseTrace(payloads.root, childsArr);
             if (traceResults && traceResults.length > 0) {
                 this.receiver('tsc', '', traceResults);
                 console.log('[Flow Trace]: Trace integrated successfully.');
@@ -386,7 +398,6 @@ export class formAssign {
         // Ensures EVERY child has populated upperEchelon in diagnostics.tsc.
         // Uses diagnosBackup (set during AST receiver) as the authoritative source.
         // This fires regardless of whether tsc receiver matched the file or not.
-        const sweepData = forms[entryName];
         if (sweepData) {
             const allChildren = [sweepData.bundle.main, ...sweepData.bundle.childs].filter(Boolean);
             let rebuilt = 0;

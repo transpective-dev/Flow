@@ -1,13 +1,16 @@
 import { spawn } from 'node:child_process'; // create child process
 import { join } from 'node:path'; // join path
 import { mkdir, rm } from 'node:fs/promises'; // make temp directory and remove temp directory
+import { arr } from '../../inspector/interface.ts';
 
 export class generator {
 
     private tempPath: string | null = null;
 
     // projectPath is the path of file we want to analyze
-    public async runProve(projectPath: string): Promise<string> {
+    public async runProve(projectPath: string, regPath: arr): Promise<string> {
+
+        // const saves = 
 
         const baseDir = join(projectPath, '.flow', 'trace');
         await mkdir(baseDir, { recursive: true });
@@ -24,7 +27,8 @@ export class generator {
                 const child = spawn('npx.cmd', [
                     'tsc',
                     '--noEmit',
-                    `--generateTrace "${sandbox}"`
+                    `--generateTrace "${sandbox}"`,
+                    '--traceResolution'
                 ], {
                     cwd: projectPath,
                     shell: true,
@@ -34,7 +38,17 @@ export class generator {
                 console.log('[Flow Trace Gen]: Child process spawned, PID:', child.pid);
                 console.log('[Flow Trace Gen]: sandbox path →', sandbox);
 
-                child.stdout?.on('data', (data) => console.log('[Flow Trace Gen] stdout:', data.toString()));
+                child.stdout?.on('data', (data) => {
+
+                    const str = data.toString();
+                    console.log('[Flow Trace Gen] stdout:', str);
+
+                    if (str.includes('from')) {
+                        if (str.includes('successfully resolved')) {
+
+                        }
+                    }
+                });
                 child.stderr?.on('data', (data) => console.log('[Flow Trace Gen] stderr:', data.toString()));
 
                 child.on('close', (code) => {

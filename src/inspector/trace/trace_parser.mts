@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { generator } from "./trace_generator.ts";
 import toolbox from "../../toolbox/converter.ts";
-import type { TraceDigest, TraceUnionEntry } from "../interface.ts";
+import type { TraceDigest, TraceUnionEntry, arr } from "../interface.ts";
 
 // Raw trace event shape from TSC's --generateTrace output
 interface Trace {
@@ -71,7 +71,7 @@ function ensureDigest(map: Map<string, TraceDigest>, file: string): TraceDigest 
     return digest;
 }
 
-export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
+export const parseTrace = async (root: string, regPath: arr): Promise<TraceDigest[]> => {
 
     if (!root) {
         throw new Error("[Flow Trace]: Root path is required");
@@ -81,7 +81,7 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
 
     try {
         console.log('[Flow Trace]: Generating trace...');
-        const traceFolder = await gen.runProve(root); // get sandbox path
+        const traceFolder = await gen.runProve(root, regPath); // get sandbox path
         console.log('[Flow Trace]: Trace folder created:', traceFolder);
 
         // ── Step 1: Parse trace.json ──────────────────────────────────────────
@@ -168,25 +168,6 @@ export const parseTrace = async (root: string): Promise<TraceDigest[]> => {
                     const digest = ensureDigest(digestMap, filePath);
                     digest.traceInstantiations++;
                     digest.instantiateTypeCount++;
-                }
-                continue;
-            }
-
-            // resolveModuleName: fired when TSC resolves an import path.
-            // args.containingFile = the file doing the import
-            // args.moduleName     = the module string (matches ImportItem.name exactly)
-            // ph is always 'X' (complete event with dur)
-            if (event.name === 'resolveModuleName' && event.ph === 'X') {
-                console.log('here is event: ', event);
-                const containingFile = event.args?.containingFile || '';
-                const moduleName = event.args?.moduleName || '';
-                if (containingFile && moduleName) {
-                    const digest = ensureDigest(digestMap, containingFile);
-                    if (!digest.importResolveTimes) digest.importResolveTimes = {};
-                    const prevMs = digest.importResolveTimes[moduleName] ?? 0;
-                    digest.importResolveTimes[moduleName] = parseFloat(
-                        (prevMs + (event.dur || 0) / 1000).toFixed(3)
-                    );
                 }
                 continue;
             }

@@ -318,11 +318,6 @@ export interface TraceDigest {
     // ── Union info (from types.json) ──
     // Extracted union type member counts found during type checking of this file
     unions: TraceUnionEntry[];
-
-    // ── Import resolve times (from trace.json resolveModuleName events) ──
-    // Key: module name exactly as written in import statement (e.g. 'vue', './utils')
-    // Value: total resolve time in ms (accumulated across all resolution attempts)
-    importResolveTimes?: Record<string, number>;
     diagnos?: {
         inst: AST_UE,
         obj: AST_UE
@@ -334,4 +329,10 @@ export interface TraceUnionEntry {
     root: string;               // type name or expression head
     count: number;              // number of union members
     linenum: number;            // approximate line number (0 if unknown)
+}
+
+export type arr = {
+    [key: string]: {
+        [key: string]: number
+    }
 }
